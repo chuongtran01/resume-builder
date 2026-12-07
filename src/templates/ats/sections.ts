@@ -1,317 +1,14 @@
 /**
- * ATS-compliant resume template
- * Single-column layout with clean, professional styling
- * Uses Times New Roman font for traditional appearance
+ * HTML renderers for each section of the ATS template
  */
 
-import type { ResumeTemplate, TemplateOptions } from '@resume-types/template.types';
 import type { Resume } from '@resume-types/resume.types';
-import {
-  baseTemplateValidation,
-  escapeHtml,
-  formatEducationDateRange,
-  formatDate,
-} from './templateHelpers';
-
-/**
- * ATS template implementation
- */
-export const atsTemplate: ResumeTemplate = {
-  name: 'ats',
-  description: 'ATS-safe single-column template with clean styling and Times New Roman font',
-
-  render(resume: Resume, options?: TemplateOptions): string {
-    // Always start with multiplier 1.0 (11pt base)
-    // Autofit will reduce if needed
-    const multiplier = options?.multiplier ?? 1.0;
-    const css = getCss(multiplier);
-    const html = `
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${escapeHtml(resume.personalInfo.name)} - Resume</title>
-  <style>
-    ${css}
-  </style>
-</head>
-<body>
-  <div class="resume">
-    ${renderHeader(resume)}
-    ${resume.summary ? renderSummary(resume.summary) : ''}
-    ${renderExperience(resume.experience)}
-    ${resume.skills ? renderSkills(resume.skills) : ''}
-    ${resume.certifications ? renderCertifications(resume.certifications) : ''}
-    ${resume.projects ? renderProjects(resume.projects) : ''}
-    ${resume.languages ? renderLanguages(resume.languages) : ''}
-    ${resume.awards ? renderAwards(resume.awards) : ''}
-    ${resume.courses ? renderCourses(resume.courses) : ''}
-    ${resume.education ? renderEducation(resume.education) : ''}
-  </div>
-</body>
-</html>`;
-
-    return html.trim();
-  },
-
-  validate(resume: Resume) {
-    return baseTemplateValidation(resume);
-  },
-};
-
-// Register the template
-/**
- * Get CSS styles for the ATS template
- * Uses Times New Roman font
- */
-function getCss(multiplier: number = 1.0): string {
-  // Base preset with 11pt font size (maximum)
-  const baseSpacing = {
-    bodyPadding: '0.35in',
-    bodyFontSize: 11, // Base: 11pt (stored as number)
-    lineHeight: 1.6,  // Base line height
-    headerMarginBottom: '8pt',
-    headerPaddingBottom: '2pt',
-    headerH1FontSize: 22, // Fixed: not scaled by the autofit multiplier
-    headerH1MarginBottom: '2pt',
-    headerContactFontSize: 8,
-    headerContactSpanMargin: '0 2pt',
-    sectionMarginBottom: '8pt',
-    sectionTitleFontSize: 11,
-    sectionTitleMarginBottom: '4pt',
-    sectionTitlePaddingBottom: '2pt',
-    summaryLineHeight: 1.6,
-    summaryMarginBottom: '10pt',
-    experienceItemMarginBottom: '6pt',
-    experienceHeaderMarginBottom: '2pt',
-    bulletMarginTop: '2pt',
-    bulletMarginLeft: '16pt',
-    bulletMarginBottom: '0.5pt',
-    skillsCategoriesMarginTop: '4pt',
-    skillCategoryMarginBottom: '0.5pt',
-    skillCategoryNameMarginBottom: '2pt',
-    certificationItemMarginBottom: '5pt',
-    certificationIssuerMarginTop: '1pt',
-  };
-
-  // Apply multiplier to typography only
-  const s = {
-    ...baseSpacing,
-    bodyFontSize: `${(baseSpacing.bodyFontSize * multiplier).toFixed(1)}pt`,
-    lineHeight: Math.max(baseSpacing.lineHeight * multiplier, 1.0).toFixed(2),
-    headerH1FontSize: `${baseSpacing.headerH1FontSize.toFixed(1)}pt`,
-    headerContactFontSize: `${(baseSpacing.headerContactFontSize * multiplier).toFixed(1)}pt`,
-    sectionTitleFontSize: `${(baseSpacing.sectionTitleFontSize * multiplier).toFixed(1)}pt`,
-    summaryLineHeight: Math.max(baseSpacing.summaryLineHeight * multiplier, 1.0).toFixed(2),
-  };
-
-  return `
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-
-    body {
-      font-family: "Times New Roman", Times, serif;
-      font-size: ${s.bodyFontSize};
-      line-height: ${s.lineHeight};
-      font-weight: 500;
-      color: #000000;
-      background-color: #ffffff;
-      padding: ${s.bodyPadding};
-    }
-
-    .resume {
-      max-width: 8.5in;
-      margin: 0 auto;
-      background-color: #ffffff;
-    }
-
-    .header {
-      text-align: center;
-      margin-bottom: ${s.headerMarginBottom};
-      padding-bottom: ${s.headerPaddingBottom};
-    }
-
-    .header h1 {
-      font-size: ${s.headerH1FontSize};
-      font-weight: bold;
-      margin-bottom: ${s.headerH1MarginBottom};
-      color: #000000;
-    }
-
-    .header .contact-info {
-      font-size: ${s.bodyFontSize};
-      color: #000000;
-      padding: 0;
-    }
-
-    .header .contact-info span {
-      margin: ${s.headerContactSpanMargin};
-    }
-
-    .header .contact-info span:first-child {
-      margin-left: 0;
-    }
-
-    .header .contact-info span:last-child {
-      margin-right: 0;
-    }
-
-    .header .contact-info .separator {
-      margin: 0 2pt;
-      color: #000000;
-    }
-
-    .section {
-      margin-bottom: ${s.sectionMarginBottom};
-    }
-
-    .section-title {
-      font-size: ${s.sectionTitleFontSize};
-      font-weight: bold;
-      margin-bottom: ${s.sectionTitleMarginBottom};
-      color: #000000;
-      text-transform: uppercase;
-      border-bottom: 1pt solid #000000;
-      padding-bottom: ${s.sectionTitlePaddingBottom};
-    }
-
-    .summary {
-      font-size: ${s.bodyFontSize};
-      line-height: ${s.summaryLineHeight};
-      margin-bottom: ${s.summaryMarginBottom};
-      text-align: justify;
-    }
-
-    .experience-item,
-    .education-item {
-      margin-bottom: ${s.experienceItemMarginBottom};
-    }
-
-    .experience-header,
-    .education-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      margin-bottom: ${s.experienceHeaderMarginBottom};
-    }
-
-    .experience-title,
-    .education-title {
-      font-weight: normal;
-      font-size: ${s.bodyFontSize};
-      font-style: italic;
-    }
-
-    .experience-company,
-    .education-institution {
-      font-weight: bold;
-      font-size: ${s.bodyFontSize};
-    }
-
-    .education-institution-gpa {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: ${s.experienceHeaderMarginBottom};
-    }
-
-    .education-gpa {
-      font-size: ${s.bodyFontSize};
-      color: #000000;
-    }
-
-    .experience-company-location {
-      font-size: ${s.bodyFontSize};
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: ${s.experienceHeaderMarginBottom};
-    }
-
-    .experience-location {
-      font-size: ${s.bodyFontSize};
-      color: #000000;
-      font-style: italic;
-    }
-
-    .education-location,
-    .experience-dates,
-    .education-dates {
-      font-size: ${s.bodyFontSize};
-      color: #000000;
-      font-weight: bold;
-    }
-
-    .bullet-points {
-      margin-top: ${s.bulletMarginTop};
-      margin-left: ${s.bulletMarginLeft};
-    }
-
-    .bullet-points li {
-      margin-bottom: ${s.bulletMarginBottom};
-      font-size: ${s.bodyFontSize};
-    }
-
-    .skills-categories {
-      margin-top: ${s.skillsCategoriesMarginTop};
-      line-height: 1;
-    }
-
-    .skill-category {
-      display: block;
-      margin-bottom: ${s.skillCategoryMarginBottom};
-      line-height: 1.2;
-    }
-
-    .skill-category-name {
-      font-weight: bold;
-      font-size: ${s.bodyFontSize};
-    }
-
-    .skill-items {
-      font-size: ${s.bodyFontSize};
-    }
-
-    .certification-item,
-    .project-item,
-    .language-item,
-    .award-item {
-      margin-bottom: ${s.certificationItemMarginBottom};
-    }
-
-    .certification-name,
-    .project-name,
-    .award-name {
-      font-weight: bold;
-      font-size: ${s.bodyFontSize};
-    }
-
-    .certification-issuer,
-    .project-description,
-    .award-issuer {
-      font-size: ${s.bodyFontSize};
-      margin-top: ${s.certificationIssuerMarginTop};
-    }
-
-    @media print {
-      body {
-        padding: 0;
-      }
-      .resume {
-        max-width: 100%;
-      }
-    }
-  `;
-}
+import { escapeHtml, formatEducationDateRange, formatDate } from '../templateHelpers';
 
 /**
  * Render header with personal information
  */
-function renderHeader(resume: Resume): string {
+export function renderHeader(resume: Resume): string {
   const { personalInfo } = resume;
   const contactParts: string[] = [];
 
@@ -342,7 +39,7 @@ function renderHeader(resume: Resume): string {
 /**
  * Render summary section
  */
-function renderSummary(summary: string): string {
+export function renderSummary(summary: string): string {
   return `
     <div class="section">
       <div class="summary">${escapeHtml(summary)}</div>
@@ -353,7 +50,7 @@ function renderSummary(summary: string): string {
 /**
  * Render experience section
  */
-function renderExperience(experience: Resume['experience']): string {
+export function renderExperience(experience: Resume['experience']): string {
   if (!experience || experience.length === 0) {
     return '';
   }
@@ -394,7 +91,7 @@ function renderExperience(experience: Resume['experience']): string {
 /**
  * Render education section
  */
-function renderEducation(education: Resume['education']): string {
+export function renderEducation(education: Resume['education']): string {
   if (!education) {
     return '';
   }
@@ -457,7 +154,7 @@ function renderEducationItem(edu: {
 /**
  * Render skills section
  */
-function renderSkills(skills: Resume['skills']): string {
+export function renderSkills(skills: Resume['skills']): string {
   if (!skills || typeof skills !== 'object' || !skills.categories) {
     return '';
   }
@@ -488,7 +185,7 @@ function renderSkills(skills: Resume['skills']): string {
 /**
  * Render certifications section
  */
-function renderCertifications(certifications: Resume['certifications']): string {
+export function renderCertifications(certifications: Resume['certifications']): string {
   if (!certifications || !Array.isArray(certifications)) {
     return '';
   }
@@ -523,7 +220,7 @@ function renderCertifications(certifications: Resume['certifications']): string 
 /**
  * Render projects section
  */
-function renderProjects(projects: Resume['projects']): string {
+export function renderProjects(projects: Resume['projects']): string {
   if (!projects || !Array.isArray(projects)) {
     return '';
   }
@@ -572,7 +269,7 @@ function renderProjects(projects: Resume['projects']): string {
 /**
  * Render languages section
  */
-function renderLanguages(languages: Resume['languages']): string {
+export function renderLanguages(languages: Resume['languages']): string {
   if (!languages || !Array.isArray(languages)) {
     return '';
   }
@@ -603,7 +300,7 @@ function renderLanguages(languages: Resume['languages']): string {
 /**
  * Render awards section
  */
-function renderAwards(awards: Resume['awards']): string {
+export function renderAwards(awards: Resume['awards']): string {
   if (!awards || !Array.isArray(awards)) {
     return '';
   }
@@ -634,7 +331,7 @@ function renderAwards(awards: Resume['awards']): string {
 /**
  * Render courses section
  */
-function renderCourses(courses: Resume['courses']): string {
+export function renderCourses(courses: Resume['courses']): string {
   if (!courses || !Array.isArray(courses)) {
     return '';
   }
