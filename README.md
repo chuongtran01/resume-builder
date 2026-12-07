@@ -32,6 +32,39 @@ cp .env.example .env
 GEMINI_API_KEY=your-api-key-here
 ```
 
+### Quick Start with Make
+
+A `Makefile` wraps the common commands. Run `make help` to list them.
+
+```bash
+make resume                      # Generate a PDF
+make html                        # Generate an HTML resume
+make validate                    # Generate a PDF with ATS validation
+make enhance                     # Enhance the resume for a job description with AI
+make test                        # Run the test suite
+make lint                        # Run ESLint
+make build                       # Compile TypeScript to dist/
+```
+
+Paths are variables you can override on the command line:
+
+| Variable | Default | Used by |
+|---|---|---|
+| `INPUT` | `resumes/resume.json` | `resume`, `html`, `validate`, `enhance` |
+| `OUTPUT` | `resumes/output/ChuongTran_Resume` | `resume`, `html`, `validate` (extension is added) |
+| `JOB` | `resumes/job-description.txt` | `enhance` |
+| `OUTDIR` | `output` | `enhance` |
+| `TEMP` | _(unset, AI default 0.7)_ | `enhance` (AI temperature) |
+
+```bash
+make resume INPUT=examples/mock-resume.json OUTPUT=output/my-resume
+make enhance INPUT=examples/mock-resume.json JOB=examples/mock-job-description.txt TEMP=0.5
+```
+
+Edit the defaults at the top of the `Makefile` to match your own file locations.
+
+The sections below show the underlying `npm` commands and all CLI options.
+
 ### CLI Usage
 
 **Note:** For development, use `npm run dev` which handles TypeScript path aliases. For production, build first with `npm run build` then use `npm run cli`.
