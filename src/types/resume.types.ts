@@ -130,8 +130,8 @@ export interface Project {
 export interface Language {
   /** Language name */
   name: string;
-  /** Proficiency level (e.g., "Native", "Fluent", "Conversational") */
-  proficiency: string;
+  /** Proficiency level (optional, e.g., "Native", "Fluent", "Conversational") */
+  proficiency?: string;
   /** Whether this language entry is disabled (optional) */
   disabled?: boolean;
 }
