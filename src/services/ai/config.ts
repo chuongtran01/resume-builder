@@ -1,32 +1,44 @@
 /**
- * Gemini configuration management.
+ * AI provider configuration.
  *
- * Loads Gemini settings from .env and optional JSON config files.
+ * Loads provider, API key, model and request settings from .env (AI_*) and an
+ * optional JSON config file. The legacy GEMINI_* variables still work when the
+ * provider is Google.
  */
 
 import * as fs from 'fs-extra';
 import * as path from 'path';
 import { config as loadDotenv } from 'dotenv';
-import { createGoogleGenerativeAI } from '@ai-sdk/google';
-import type { LanguageModel } from 'ai';
 import { logger } from '@utils/logger';
 
 const envResult = loadDotenv();
 const envVars = envResult.parsed || {};
 
-export interface GeminiProviderConfig {
-  /** API key for Google AI */
+/** Providers the CLI can talk to. Add one here and in `createModel`. */
+export const SUPPORTED_PROVIDERS = ['google', 'anthropic'] as const;
+export type AIProvider = (typeof SUPPORTED_PROVIDERS)[number];
+
+export const DEFAULT_PROVIDER: AIProvider = 'google';
+
+/** Model used when AI_MODEL is not set */
+export const DEFAULT_MODELS: Record<AIProvider, string> = {
+  google: 'gemini-3.1-pro',
+  anthropic: 'claude-sonnet-5-5',
+};
+
+export interface AIConfig {
+  /** Which provider to use */
+  provider: AIProvider;
+  /** API key for the provider */
   apiKey: string;
-  /** Model to use */
-  model: 'gemini-3.1-pro' | 'gemini-3.5-flash';
+  /** Model id for the provider */
+  model: string;
   /** Temperature (0-1) for creativity control */
   temperature?: number;
   /** Request timeout in milliseconds */
   timeout?: number;
-  /** Maximum retry attempts */
+  /** Retries after the first attempt */
   maxRetries?: number;
-  /** Retry delay base in milliseconds */
-  retryDelayBase?: number;
 }
 
 export interface ConfigValidationResult {
@@ -47,12 +59,22 @@ export interface ConfigLoadOptions {
 }
 
 const ENV_VARS = {
-  GEMINI_API_KEY: 'GEMINI_API_KEY',
-  GEMINI_MODEL: 'GEMINI_MODEL',
-  GEMINI_TEMPERATURE: 'GEMINI_TEMPERATURE',
-  GEMINI_TIMEOUT: 'GEMINI_TIMEOUT',
-  GEMINI_MAX_RETRIES: 'GEMINI_MAX_RETRIES',
+  PROVIDER: 'AI_PROVIDER',
+  API_KEY: 'AI_API_KEY',
+  MODEL: 'AI_MODEL',
+  TEMPERATURE: 'AI_TEMPERATURE',
+  TIMEOUT: 'AI_TIMEOUT',
+  MAX_RETRIES: 'AI_MAX_RETRIES',
 } as const;
+
+/** Pre-multi-provider names, honored only for the Google provider */
+const LEGACY_ENV_VARS: Record<string, string> = {
+  AI_API_KEY: 'GEMINI_API_KEY',
+  AI_MODEL: 'GEMINI_MODEL',
+  AI_TEMPERATURE: 'GEMINI_TEMPERATURE',
+  AI_TIMEOUT: 'GEMINI_TIMEOUT',
+  AI_MAX_RETRIES: 'GEMINI_MAX_RETRIES',
+};
 
 function getEnvVar(name: string): string | undefined {
   if (process.env[name] !== undefined) {
@@ -83,18 +105,36 @@ function parsePositiveInteger(value: string | undefined): number | undefined {
   return !isNaN(parsed) && parsed > 0 ? parsed : undefined;
 }
 
-function loadFromEnvironment(): Partial<GeminiProviderConfig> | undefined {
-  const apiKey = getEnvVar(ENV_VARS.GEMINI_API_KEY);
+function isProvider(value: string): value is AIProvider {
+  return (SUPPORTED_PROVIDERS as readonly string[]).includes(value);
+}
+
+function loadFromEnvironment(): Partial<AIConfig> | undefined {
+  const providerValue = (getEnvVar(ENV_VARS.PROVIDER) || DEFAULT_PROVIDER).trim().toLowerCase();
+  // An unknown provider is reported by validation; keep the raw value so it shows up there.
+  const provider = providerValue as AIProvider;
+
+  const read = (name: string): string | undefined => {
+    const value = getEnvVar(name);
+    if (value !== undefined) {
+      return value;
+    }
+    const legacy = LEGACY_ENV_VARS[name];
+    return provider === 'google' && legacy ? getEnvVar(legacy) : undefined;
+  };
+
+  const apiKey = read(ENV_VARS.API_KEY);
   if (!apiKey) {
     return undefined;
   }
 
-  const config: Partial<GeminiProviderConfig> = {
+  const config: Partial<AIConfig> = {
+    provider,
     apiKey,
-    model: (getEnvVar(ENV_VARS.GEMINI_MODEL) as GeminiProviderConfig['model']) || 'gemini-3.1-pro',
+    model: read(ENV_VARS.MODEL) || (isProvider(provider) ? DEFAULT_MODELS[provider] : undefined),
   };
 
-  const temperature = getEnvVar(ENV_VARS.GEMINI_TEMPERATURE);
+  const temperature = read(ENV_VARS.TEMPERATURE);
   if (temperature) {
     const parsed = parseFloat(temperature);
     if (!isNaN(parsed) && parsed >= 0 && parsed <= 1) {
@@ -102,12 +142,12 @@ function loadFromEnvironment(): Partial<GeminiProviderConfig> | undefined {
     }
   }
 
-  const timeout = parsePositiveInteger(getEnvVar(ENV_VARS.GEMINI_TIMEOUT));
+  const timeout = parsePositiveInteger(read(ENV_VARS.TIMEOUT));
   if (timeout !== undefined) {
     config.timeout = timeout;
   }
 
-  const maxRetriesEnv = getEnvVar(ENV_VARS.GEMINI_MAX_RETRIES);
+  const maxRetriesEnv = read(ENV_VARS.MAX_RETRIES);
   if (maxRetriesEnv) {
     const maxRetries = parseInt(maxRetriesEnv, 10);
     if (!isNaN(maxRetries) && maxRetries >= 0) {
@@ -118,7 +158,7 @@ function loadFromEnvironment(): Partial<GeminiProviderConfig> | undefined {
   return config;
 }
 
-async function loadFromFile(configPath: string): Promise<Partial<GeminiProviderConfig> | undefined> {
+async function loadFromFile(configPath: string): Promise<Partial<AIConfig> | undefined> {
   const fullPath = path.resolve(configPath);
   const exists = await fs.pathExists(fullPath);
   if (!exists) {
@@ -128,10 +168,13 @@ async function loadFromFile(configPath: string): Promise<Partial<GeminiProviderC
 
   try {
     const content = await fs.readFile(fullPath, 'utf-8');
-    const parsed = JSON.parse(content) as Partial<GeminiProviderConfig> & {
-      gemini?: Partial<GeminiProviderConfig>;
+    const parsed = JSON.parse(content) as Partial<AIConfig> & {
+      /** Legacy nested format */
+      gemini?: Partial<AIConfig>;
     };
-    const config: Partial<GeminiProviderConfig> | undefined = parsed.gemini ?? parsed;
+    const config: Partial<AIConfig> | undefined = parsed.gemini
+      ? { provider: 'google', ...parsed.gemini }
+      : parsed;
 
     if (config?.apiKey) {
       config.apiKey = resolveEnvVar(config.apiKey);
@@ -147,63 +190,74 @@ async function loadFromFile(configPath: string): Promise<Partial<GeminiProviderC
 }
 
 function mergeConfigs(
-  envConfig: Partial<GeminiProviderConfig> | undefined,
-  fileConfig: Partial<GeminiProviderConfig> | undefined
-): GeminiProviderConfig | undefined {
+  envConfig: Partial<AIConfig> | undefined,
+  fileConfig: Partial<AIConfig> | undefined
+): AIConfig | undefined {
   if (!envConfig && !fileConfig) {
     return undefined;
   }
 
+  const provider = (fileConfig?.provider || envConfig?.provider || DEFAULT_PROVIDER) as AIProvider;
+  // Don't carry a model from the env over to a different provider chosen in the file
+  const envModel = envConfig?.provider === provider ? envConfig?.model : undefined;
+
   return {
     ...envConfig,
     ...fileConfig,
+    provider,
     apiKey: fileConfig?.apiKey || envConfig?.apiKey || '',
-    model: (fileConfig?.model || envConfig?.model || 'gemini-3.1-pro') as GeminiProviderConfig['model'],
+    model: fileConfig?.model || envModel || (isProvider(provider) ? DEFAULT_MODELS[provider] : ''),
   };
 }
 
-function validateConfig(config: GeminiProviderConfig | undefined): ConfigValidationResult {
+function validateConfig(config: AIConfig | undefined): ConfigValidationResult {
   const errors: string[] = [];
   const warnings: string[] = [];
 
   if (!config) {
-    warnings.push('Gemini configuration not found. API key will be required at runtime.');
+    warnings.push('AI configuration not found. An API key (AI_API_KEY) will be required at runtime.');
     return { valid: true, errors, warnings };
   }
 
-  if (!config.apiKey || config.apiKey.trim() === '') {
-    errors.push('Gemini API key is required');
+  if (!isProvider(config.provider)) {
+    errors.push(
+      `Unsupported AI provider: ${String(config.provider)}. Must be one of: ${SUPPORTED_PROVIDERS.join(', ')}`
+    );
   }
 
-  const validModels = ['gemini-3.1-pro', 'gemini-3.5-flash'];
-  if (config.model && !validModels.includes(config.model)) {
-    errors.push(`Invalid Gemini model: ${config.model}. Must be one of: ${validModels.join(', ')}`);
+  if (!config.apiKey || config.apiKey.trim() === '') {
+    errors.push('AI API key is required');
+  }
+
+  // For an unsupported provider there is no default model, so that error is enough
+  if (isProvider(config.provider) && (!config.model || config.model.trim() === '')) {
+    errors.push('AI model is required');
   }
 
   if (config.temperature !== undefined) {
     if (typeof config.temperature !== 'number' || config.temperature < 0 || config.temperature > 1) {
-      errors.push('Gemini temperature must be a number between 0 and 1');
+      errors.push('AI temperature must be a number between 0 and 1');
     }
   }
 
   if (config.timeout !== undefined) {
     if (typeof config.timeout !== 'number' || config.timeout <= 0) {
-      errors.push('Gemini timeout must be a positive number');
+      errors.push('AI timeout must be a positive number');
     }
   }
 
   if (config.maxRetries !== undefined) {
     if (typeof config.maxRetries !== 'number' || config.maxRetries < 0) {
-      errors.push('Gemini maxRetries must be a non-negative number');
+      errors.push('AI maxRetries must be a non-negative number');
     }
   }
 
   return { valid: errors.length === 0, errors, warnings };
 }
 
-export async function loadGeminiConfig(
+export async function loadAIConfig(
   options: ConfigLoadOptions = {}
-): Promise<GeminiProviderConfig | undefined> {
+): Promise<AIConfig | undefined> {
   const {
     configPath,
     loadFromEnv = true,
@@ -213,19 +267,19 @@ export async function loadGeminiConfig(
 
   const shouldLoadFromFileAuto = shouldLoadFromFile ?? (configPath !== undefined);
 
-  logger.debug('Loading Gemini configuration');
+  logger.debug('Loading AI configuration');
 
-  let envConfig: Partial<GeminiProviderConfig> | undefined;
+  let envConfig: Partial<AIConfig> | undefined;
   if (loadFromEnv) {
     try {
       envConfig = loadFromEnvironment();
-      logger.debug('Gemini configuration loaded from environment variables');
+      logger.debug('AI configuration loaded from environment variables');
     } catch (error) {
-      logger.warn(`Failed to load Gemini configuration from environment: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      logger.warn(`Failed to load AI configuration from environment: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
   }
 
-  let fileConfig: Partial<GeminiProviderConfig> | undefined;
+  let fileConfig: Partial<AIConfig> | undefined;
   if (shouldLoadFromFileAuto) {
     if (!configPath) {
       throw new Error('configPath is required when loadFromFile is true');
@@ -233,12 +287,12 @@ export async function loadGeminiConfig(
 
     try {
       fileConfig = await loadFromFile(configPath);
-      logger.debug(`Gemini configuration loaded from file: ${configPath}`);
+      logger.debug(`AI configuration loaded from file: ${configPath}`);
     } catch (error) {
       if (error instanceof Error && error.message.includes('Environment variable')) {
         throw error;
       }
-      logger.warn(`Failed to load Gemini configuration from file: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      logger.warn(`Failed to load AI configuration from file: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
   }
 
@@ -256,7 +310,7 @@ export async function loadGeminiConfig(
     }
   }
 
-  logger.debug('Gemini configuration loaded.');
+  logger.debug('AI configuration loaded.');
 
   return mergedConfig;
 }
@@ -267,13 +321,4 @@ export function validateAPIKey(apiKey: string): boolean {
   }
 
   return apiKey.length > 10;
-}
-
-/**
- * Create the AI SDK language model for a Gemini config.
- */
-export function createGeminiModel(config: Pick<GeminiProviderConfig, 'apiKey' | 'model'>): LanguageModel {
-  const google = createGoogleGenerativeAI({ apiKey: config.apiKey });
-  // 'gemini-3.1-pro' is exposed by Google as a preview model id
-  return google(config.model === 'gemini-3.1-pro' ? 'gemini-3.1-pro-preview' : config.model);
 }

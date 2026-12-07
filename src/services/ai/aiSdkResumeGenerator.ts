@@ -28,12 +28,14 @@ import {
 } from './provider.types';
 import { validateResume } from '@utils/resumeParser';
 
-const PROVIDER_NAME = 'gemini';
+const DEFAULT_PROVIDER_NAME = 'ai';
 
 type GenerateText = typeof aiGenerateText;
 
 export interface AISdkResumeGeneratorConfig {
   model: LanguageModel;
+  /** Provider label used in error messages (e.g. 'google') */
+  provider?: string;
   temperature?: number;
   maxTokens?: number;
   /** Retries after the first attempt, handled by the AI SDK with backoff */
@@ -105,6 +107,7 @@ const modifyResponseSchema = z.object({
 
 export function createAISdkResumeClient(config: AISdkResumeGeneratorConfig): AISdkResumeClient {
   const generateText = config.generateText || aiGenerateText;
+  const providerName = config.provider ?? DEFAULT_PROVIDER_NAME;
 
   const abortSignal = (): AbortSignal | undefined =>
     config.timeout ? AbortSignal.timeout(config.timeout) : undefined;
@@ -130,7 +133,7 @@ export function createAISdkResumeClient(config: AISdkResumeGeneratorConfig): AIS
       maxRetries: config.maxRetries,
       abortSignal: abortSignal(),
     }).catch((error: unknown) => {
-      throw toProviderError(error, config.timeout);
+      throw toProviderError(error, config.timeout, providerName);
     });
 
     return {
@@ -144,7 +147,7 @@ export function createAISdkResumeClient(config: AISdkResumeGeneratorConfig): AIS
     if (!request.reviewResult) {
       throw new InvalidResponseError(
         'Review result is required for modifyResume',
-        PROVIDER_NAME
+        providerName
       );
     }
 
@@ -170,7 +173,7 @@ export function createAISdkResumeClient(config: AISdkResumeGeneratorConfig): AIS
       maxRetries: config.maxRetries,
       abortSignal: abortSignal(),
     }).catch((error: unknown) => {
-      throw toProviderError(error, config.timeout);
+      throw toProviderError(error, config.timeout, providerName);
     });
 
     const object = result.output;
@@ -179,7 +182,7 @@ export function createAISdkResumeClient(config: AISdkResumeGeneratorConfig): AIS
     if (validationErrors.length > 0) {
       throw new InvalidResponseError(
         'AI SDK modify response did not include a complete enhanced resume',
-        PROVIDER_NAME,
+        providerName,
         { errors: validationErrors, response: object }
       );
     }
@@ -219,22 +222,26 @@ function sumTokens(input?: number, output?: number): number | undefined {
 /**
  * Map AI SDK / network errors to the provider errors the CLI knows how to explain.
  */
-export function toProviderError(error: unknown, timeout?: number): AIProviderError {
+export function toProviderError(
+  error: unknown,
+  timeout?: number,
+  provider: string = DEFAULT_PROVIDER_NAME
+): AIProviderError {
   if (error instanceof AIProviderError) {
     return error;
   }
 
   // After exhausting retries the SDK wraps the last failure in a RetryError.
   if (RetryError.isInstance(error)) {
-    return toProviderError(error.lastError, timeout);
+    return toProviderError(error.lastError, timeout, provider);
   }
 
   if (NoObjectGeneratedError.isInstance(error)) {
-    return new InvalidResponseError(error.message, PROVIDER_NAME, error.text);
+    return new InvalidResponseError(error.message, provider, error.text);
   }
 
   if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
-    return new TimeoutError('Request timeout', PROVIDER_NAME, timeout);
+    return new TimeoutError('Request timeout', provider, timeout);
   }
 
   if (APICallError.isInstance(error)) {
@@ -242,22 +249,22 @@ export function toProviderError(error: unknown, timeout?: number): AIProviderErr
       const retryAfter = Number(error.responseHeaders?.['retry-after']);
       return new RateLimitError(
         'Rate limit exceeded',
-        PROVIDER_NAME,
+        provider,
         Number.isFinite(retryAfter) ? retryAfter : undefined
       );
     }
     if (error.statusCode === undefined) {
-      return new NetworkError('Network error', PROVIDER_NAME, error);
+      return new NetworkError('Network error', provider, error);
     }
-    return new AIProviderError(error.message, PROVIDER_NAME, String(error.statusCode));
+    return new AIProviderError(error.message, provider, String(error.statusCode));
   }
 
   if (error instanceof Error) {
     if (/ECONNREFUSED|ENOTFOUND|ECONNRESET|fetch failed/i.test(error.message)) {
-      return new NetworkError('Network error', PROVIDER_NAME, error);
+      return new NetworkError('Network error', provider, error);
     }
-    return new AIProviderError(error.message, PROVIDER_NAME);
+    return new AIProviderError(error.message, provider);
   }
 
-  return new AIProviderError('Unknown error occurred', PROVIDER_NAME);
+  return new AIProviderError('Unknown error occurred', provider);
 }

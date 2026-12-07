@@ -299,6 +299,11 @@ describe('createAISdkResumeClient', () => {
       expect(toProviderError(existing)).toBe(existing);
     });
 
+    it('labels errors with the configured provider', () => {
+      expect(toProviderError(new Error('boom'), undefined, 'anthropic').provider).toBe('anthropic');
+      expect(toProviderError(new Error('boom')).provider).toBe('ai');
+    });
+
     it('falls back to a generic provider error', () => {
       expect(toProviderError(new Error('boom')).message).toBe('boom');
       expect(toProviderError('weird').message).toBe('Unknown error occurred');

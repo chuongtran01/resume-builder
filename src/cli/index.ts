@@ -500,40 +500,39 @@ program
       }
       logger.success('   ✅ Job description loaded successfully');
 
-      // Step 3: Initialize Gemini client and enhance resume
-      logger.info('\n🤖 Step 3: Initializing Gemini client...');
+      // Step 3: Initialize AI client
+      logger.info('\n🤖 Step 3: Initializing AI client...');
 
-      const { loadGeminiConfig } = await import('@services/ai/config');
-      const geminiConfig = await loadGeminiConfig();
-      if (!geminiConfig?.apiKey) {
-        logger.error('❌ Error: Gemini API key not configured');
-        logger.info('💡 Set GEMINI_API_KEY in your .env file');
+      const { loadAIConfig } = await import('@services/ai/config');
+      const aiConfig = await loadAIConfig();
+      if (!aiConfig?.apiKey) {
+        logger.error('❌ Error: AI API key not configured');
+        logger.info('💡 Set AI_API_KEY (and optionally AI_PROVIDER, AI_MODEL) in your .env file');
         process.exit(1);
       }
 
-      const { createGeminiModel } = await import('@services/ai/config');
+      const { createModel } = await import('@services/ai/model');
       const { createAISdkResumeClient } = await import('@services/ai/aiSdkResumeGenerator');
       const finalConfig = {
-        ...geminiConfig,
-        temperature: options.aiTemperature ?? geminiConfig.temperature ?? 0.7,
+        ...aiConfig,
+        temperature: options.aiTemperature ?? aiConfig.temperature ?? 0.7,
       };
       const aiClient = createAISdkResumeClient({
-        model: createGeminiModel(finalConfig),
+        model: createModel(finalConfig),
+        provider: finalConfig.provider,
         temperature: finalConfig.temperature,
         timeout: finalConfig.timeout ?? 30000,
         maxRetries: finalConfig.maxRetries ?? 2,
       });
 
-      logger.success('   ✅ Gemini client initialized');
-      logger.info(`   📊 Model: ${finalConfig.model} (.env)`);
+      logger.success('   ✅ AI client initialized');
+      logger.info(`   🔌 Provider: ${finalConfig.provider}`);
+      logger.info(`   📊 Model: ${finalConfig.model}`);
       logger.info(`   🌡️  Temperature: ${finalConfig.temperature}${options.aiTemperature === undefined ? ' (default)' : ''}`);
 
       // Enhance resume using AI
       logger.info('\n🤖 Step 4: Enhancing resume with AI...');
       const { enhanceResume } = await import('@services/aiResumeEnhancementService');
-
-      logger.info('   Using: Google Gemini');
-      logger.info(`   Model: ${finalConfig.model} (.env)`);
 
       const enhancementResult = await enhanceResume({
         resume,
@@ -598,8 +597,8 @@ program
         ? options.aiTemperature
         : (finalConfig.temperature ?? 0.7);
 
-      logger.info(`\n🤖 Gemini Client: Google Gemini`);
-      logger.info(`   Model: ${finalConfig.model} (.env)`);
+      logger.info(`\n🤖 AI Client: ${finalConfig.provider}`);
+      logger.info(`   Model: ${finalConfig.model}`);
       logger.info(`   Temperature: ${actualTemperature}${options.aiTemperature === undefined ? ' (default)' : ''}`);
 
       process.exit(0);
@@ -656,7 +655,7 @@ program
         } else if (error instanceof NetworkError) {
           logger.info('💡 Network error. Please check your internet connection.');
         } else if (error instanceof TimeoutError) {
-          logger.info('💡 Request timeout. Gemini took too long to respond.');
+          logger.info('💡 Request timeout. The model took too long to respond.');
         } else {
           logger.info('💡 Suggestions:');
           logger.info('   - Check your API key is valid');

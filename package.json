@@ -1,7 +1,7 @@
 {
   "name": "resume-builder",
   "version": "1.0.0",
-  "description": "CLI that generates ATS-friendly PDF/HTML resumes from JSON, with optional AI tailoring to job descriptions via Gemini.",
+  "description": "CLI that generates ATS-friendly PDF/HTML resumes from JSON, with optional AI tailoring to job descriptions (Gemini or Claude).",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "bin": {
@@ -42,6 +42,7 @@
   },
   "homepage": "",
   "dependencies": {
+    "@ai-sdk/anthropic": "^3.0.146",
     "@ai-sdk/google": "^3.0.83",
     "ai": "^6.0.208",
     "chalk": "^4.1.2",

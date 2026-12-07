@@ -1,6 +1,6 @@
 # Resume Builder
 
-A CLI that generates ATS-friendly PDF or HTML resumes from a single JSON file, with optional AI tailoring to a job description via Gemini.
+A CLI that generates ATS-friendly PDF or HTML resumes from a single JSON file, with optional AI tailoring to a job description (Gemini or Claude).
 
 ## Features
 
@@ -23,9 +23,17 @@ npm install
 
 ```bash
 cp .env.example .env
-# Edit .env and add your Gemini API key
-GEMINI_API_KEY=your-api-key-here
 ```
+
+Then set your provider and key in `.env`:
+
+```bash
+AI_PROVIDER=google        # google (default) or anthropic
+AI_API_KEY=your-api-key-here
+# AI_MODEL=gemini-3.1-pro # optional; defaults: google -> gemini-3.1-pro, anthropic -> claude-sonnet-5-5
+```
+
+Other optional settings are `AI_TEMPERATURE`, `AI_TIMEOUT` (ms) and `AI_MAX_RETRIES`. The older `GEMINI_*` variables still work when the provider is `google`.
 
 ### 2. Use the Makefile
 
@@ -106,7 +114,7 @@ npm run dev -- validate --input resume.json
 
 ### `enhanceResume`
 
-Tailor a resume to a job description with AI. Requires `GEMINI_API_KEY` in `.env`.
+Tailor a resume to a job description with AI. Requires `AI_API_KEY` in `.env`.
 
 ```bash
 npm run dev -- enhanceResume --input resume.json --job job-description.txt
@@ -119,7 +127,7 @@ npm run dev -- enhanceResume --input resume.json --job job-description.txt
 - `--ai-temperature <temp>` - AI temperature 0-1 (default: `0.7`)
 - `--verbose, -v` - Enable verbose logging
 
-The model comes from `GEMINI_MODEL` in `.env` (`gemini-3.1-pro` by default).
+The provider and model come from `AI_PROVIDER` and `AI_MODEL` in `.env`.
 
 **Output files** (written to the output directory):
 - `{name}-enhanced.json` - Enhanced resume with change tracking metadata
@@ -128,7 +136,7 @@ The model comes from `GEMINI_MODEL` in `.env` (`gemini-3.1-pro` by default).
 
 **What it does:**
 1. Loads and parses your resume
-2. Initializes the Gemini client from your `.env` settings
+2. Initializes the AI client from your `.env` settings
 3. Analyzes the job description with AI
 4. Enhances the resume (keywords, bullet points, skills order, summary)
 5. Generates the enhanced JSON, PDF, and Markdown report
@@ -189,28 +197,31 @@ npm run format   # Format with Prettier
 
 ### AI Enhancement Issues
 
-**Error: "Gemini API key not configured"**
+**Error: "AI API key not configured"**
 - Make sure you have created a `.env` file in the project root
-- Add `GEMINI_API_KEY=your-api-key-here` to the `.env` file
+- Add `AI_API_KEY=your-api-key-here` to the `.env` file, and set `AI_PROVIDER` if you aren't using Google
+
+**Error: "Unsupported AI provider"**
+- `AI_PROVIDER` must be `google` or `anthropic`
 
 **Error: "Rate limit exceeded"**
-- The Gemini API has rate limits. Wait a few minutes and try again
-- Consider setting `GEMINI_MODEL` in `.env` to a model with higher rate limits
-- Check your API quota in Google AI Studio
+- The provider's API has rate limits. Wait a few minutes and try again
+- Consider setting `AI_MODEL` in `.env` to a model with higher rate limits
+- Check your API quota with your provider
 
 **Error: "Request timeout"**
-- The default timeout is 30 seconds. For large resumes, increase `GEMINI_TIMEOUT` in `.env`
-- Try setting `GEMINI_MODEL` in `.env` to a faster model
+- The default timeout is 30 seconds. For large resumes, increase `AI_TIMEOUT` (ms) in `.env`
+- Try setting `AI_MODEL` in `.env` to a faster model
 - Check your network connection
 
-**Error: "Invalid response from Gemini"**
+**Error: "Invalid response"**
 - This usually indicates the AI response didn't match the expected format
 - Try running with `--verbose` flag to see detailed error messages
-- The system will automatically retry on retryable errors
+- Failed requests are retried automatically (`AI_MAX_RETRIES`)
 
 **AI enhancement produces unexpected results**
 - Try adjusting the `--ai-temperature` value (lower = more conservative, higher = more creative)
-- Set `GEMINI_MODEL` in `.env` to the Gemini model you want to use
+- Set `AI_MODEL` in `.env` to the model you want to use
 - Review the enhanced resume and markdown report to see all changes
 
 ### General Issues
