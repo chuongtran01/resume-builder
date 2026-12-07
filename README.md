@@ -19,161 +19,120 @@ npm install
 
 ## Quick Start
 
-### Prerequisites
-
-Before using AI enhancement features, set up your `.env` file:
+### 1. Set up `.env` (only needed for AI enhancement)
 
 ```bash
-# Copy the example .env file
 cp .env.example .env
-
 # Edit .env and add your Gemini API key
 GEMINI_API_KEY=your-api-key-here
 ```
 
-### Quick Start with Make
+### 2. Use the Makefile
 
 A `Makefile` wraps the common commands. Run `make help` to list them.
 
 ```bash
-make resume                      # Generate a PDF
-make html                        # Generate an HTML resume
-make validate                    # Generate a PDF with ATS validation
-make enhance                     # Enhance the resume for a job description with AI
-make test                        # Run the test suite
-make lint                        # Run ESLint
-make build                       # Compile TypeScript to dist/
+make init       # Create a starter resume JSON at INPUT
+make resume     # Generate a PDF
+make html       # Generate an HTML resume
+make validate   # Generate a PDF and run ATS validation
+make enhance    # Tailor the resume to a job description with AI
+make test       # Run the test suite
+make lint       # Run ESLint
+make build      # Compile TypeScript to dist/
 ```
 
 Paths are variables you can override on the command line:
 
 | Variable | Default | Used by |
 |---|---|---|
-| `INPUT` | `resumes/resume.json` | `resume`, `html`, `validate`, `enhance` |
+| `INPUT` | `resumes/resume.json` | `init`, `resume`, `html`, `validate`, `enhance` |
 | `OUTPUT` | `resumes/output/ChuongTran_Resume` | `resume`, `html`, `validate` (extension is added) |
 | `JOB` | `resumes/job-description.txt` | `enhance` |
 | `OUTDIR` | `output` | `enhance` |
 | `TEMP` | _(unset, AI default 0.7)_ | `enhance` (AI temperature) |
 
 ```bash
+make init INPUT=resumes/new.json
 make resume INPUT=examples/mock-resume.json OUTPUT=output/my-resume
 make enhance INPUT=examples/mock-resume.json JOB=examples/mock-job-description.txt TEMP=0.5
 ```
 
 Edit the defaults at the top of the `Makefile` to match your own file locations.
 
-The sections below show the underlying `npm` commands and all CLI options.
+## CLI Reference
 
-### CLI Usage
+The Makefile runs `npm run dev -- <command> [options]`. Call that directly when you need an option the Makefile doesn't expose, or if you don't have `make`. `npm run dev` uses ts-node and handles the TypeScript path aliases. For a production build, run `npm run build`, then `npm run cli -- <command> [options]`.
 
-**Note:** For development, use `npm run dev` which handles TypeScript path aliases. For production, build first with `npm run build` then use `npm run cli`.
+### `init`
 
-#### Generate Resume
+Write a starter resume JSON with every section and placeholder values.
 
-Generate a PDF resume:
+```bash
+npm run dev -- init --output resume.json
+```
+
+- `--output, -o <path>` - Path for the new file (default: `resume.json`)
+- `--force` - Overwrite the file if it exists
+
+Rarely used sections (certifications, languages, awards, courses) start with `"disabled": true`. Set `"disabled"` to `false` on an entry to show it, or `true` on any entry to hide it.
+
+### `generate`
+
+Generate a PDF or HTML resume from JSON.
+
 ```bash
 npm run dev -- generate --input resume.json --output resume.pdf
-```
-
-Or after building:
-```bash
-npm run build
-npm run cli -- generate --input resume.json --output resume.pdf
-```
-
-Generate an HTML resume:
-```bash
 npm run dev -- generate --input resume.json --output resume.html --format html
-```
-
-Run ATS validation:
-```bash
 npm run dev -- generate --input resume.json --output resume.pdf --validate
 ```
 
-**Generate Command Options:**
 - `--input, -i <path>` - Path to resume JSON file (required)
 - `--output, -o <path>` - Path for output file (required)
-- `--format, -f <format>` - Output format: `pdf` or `html` (default: `pdf`)
+- `--format, -f <format>` - `pdf` or `html` (default: `pdf`)
 - `--validate` - Run ATS validation
 - `--verbose, -v` - Enable verbose logging
 
-### Enhance Resume with AI
+### `validate`
 
-Enhance your resume based on a job description using AI:
+Check a resume JSON file for ATS compliance without generating a file.
 
-**Basic usage (with defaults):**
 ```bash
-npm run dev -- enhanceResume \
-  --input resume.json \
-  --job job-description.txt
+npm run dev -- validate --input resume.json
 ```
 
-Or after building:
+- `--input, -i <path>` - Path to resume JSON file (required)
+- `--verbose, -v` - Enable verbose logging
+
+### `enhanceResume`
+
+Tailor a resume to a job description with AI. Requires `GEMINI_API_KEY` in `.env`.
+
 ```bash
-npm run build
-npm run cli -- enhanceResume \
-  --input resume.json \
-  --job job-description.txt
+npm run dev -- enhanceResume --input resume.json --job job-description.txt
 ```
 
-This uses default settings:
-- AI Provider: `gemini` (default)
-- AI Model: `gemini-3.1-pro` from `GEMINI_MODEL` in `.env`
-- AI Temperature: `0.7` (default)
-- Output directory: `./output` (default)
-- Format: `pdf` (default)
-
-**With all options:**
-```bash
-npm run dev -- enhanceResume \
-  --input resume.json \
-  --job job-description.txt \
-  --output ./output \
-  --format pdf \
-  --ai-temperature 0.7 \
-  --verbose
-```
-
-**Options:**
-- `--input, -i` - Path to resume JSON file (required)
-- `--job, -j` - Path to job description file (required)
-- `--output, -o` - Output directory for enhanced files (default: `./output`)
-- `--format, -f` - Output format: `pdf` or `html` (default: `pdf`)
+- `--input, -i <path>` - Path to resume JSON file (required)
+- `--job, -j <path>` - Path to job description file (required)
+- `--output, -o <path>` - Output directory (default: `./output`)
+- `--format, -f <format>` - `pdf` or `html` (default: `pdf`)
 - `--ai-temperature <temp>` - AI temperature 0-1 (default: `0.7`)
 - `--verbose, -v` - Enable verbose logging
 
-**Output Files:**
+The model comes from `GEMINI_MODEL` in `.env` (`gemini-3.1-pro` by default).
+
+**Output files** (written to the output directory):
 - `{name}-enhanced.json` - Enhanced resume with change tracking metadata
 - `{name}-enhanced.pdf` - Enhanced resume PDF
-- `{name}-enhanced.md` - Markdown report showing all changes made
+- `{name}-enhanced.md` - Markdown report of all changes
 
-**Examples:**
-
-Minimal usage (all defaults):
-```bash
-npm run dev -- enhanceResume \
-  --input examples/mock-resume.json \
-  --job examples/mock-job-description.txt
-```
-
-With custom temperature:
-```bash
-npm run dev -- enhanceResume \
-  --input examples/mock-resume.json \
-  --job examples/mock-job-description.txt \
-  --ai-temperature 0.8
-```
-
-This will:
-1. Load and parse your resume
-2. Initialize the Gemini client with configured settings from `.env` file
-3. Analyze the job description using AI
-4. Enhance resume with AI-powered improvements
-5. Generate enhanced JSON, PDF, and Markdown report
-6. Display ATS score improvement and change summary
-
-**Note:** Make sure you have set up your `.env` file with `GEMINI_API_KEY` before running enhancement commands.
+**What it does:**
+1. Loads and parses your resume
+2. Initializes the Gemini client from your `.env` settings
+3. Analyzes the job description with AI
+4. Enhances the resume (keywords, bullet points, skills order, summary)
+5. Generates the enhanced JSON, PDF, and Markdown report
+6. Shows the ATS score improvement and a change summary
 
 ## Project Structure
 
@@ -214,37 +173,17 @@ These examples demonstrate:
 To generate your own enhanced examples:
 
 ```bash
-npm run dev -- enhanceResume \
-  --input examples/mock-resume.json \
-  --job examples/mock-job-description.txt \
-  --output examples/output
+make enhance INPUT=examples/mock-resume.json JOB=examples/mock-job-description.txt OUTDIR=examples/output
 ```
 
 ## Development
 
 ```bash
-# Build the project
-npm run build
-
-# Run CLI in development mode (with TypeScript path aliases)
-npm run dev -- <command> [options]
-
-# Run CLI in production mode (after building)
-npm run cli -- <command> [options]
-
-# Run tests
-npm test
-
-# Lint code
-npm run lint
-
-# Format code
-npm run format
+make test     # Run tests
+make lint     # Lint
+make build    # Compile to dist/
+npm run format   # Format with Prettier
 ```
-
-**Available Commands:**
-- `generate` - Generate a resume from JSON
-- `enhanceResume` - Enhance a resume using AI based on job description
 
 ## Troubleshooting
 
@@ -277,8 +216,8 @@ npm run format
 ### General Issues
 
 **Error: "Cannot find module '@utils/logger'"**
-- Make sure you're using `npm run dev` for development (handles TypeScript path aliases)
-- Or build first with `npm run build` then use `npm run cli`
+- Run the CLI through `make` or `npm run dev` (they handle TypeScript path aliases), not `ts-node` directly
+- Or build first with `make build` then use `npm run cli`
 
 **PDF generation fails**
 - Ensure Puppeteer dependencies are installed: `npm install`
