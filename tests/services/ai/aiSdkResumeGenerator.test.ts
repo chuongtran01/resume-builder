@@ -3,7 +3,7 @@
  */
 
 import { createAISdkResumeClient } from '../../../src/services/ai/aiSdkResumeGenerator';
-import type { AIRequest, ReviewRequest } from '../../../src/services/ai/enhancement.types';
+import type { AIRequest, ReviewRequest } from '../../../src/services/ai/ai.types';
 import type { Resume } from '../../../src/types/resume.types';
 import type { ParsedJobDescription } from '../../../src/utils/jobParser';
 import { generateText } from 'ai';

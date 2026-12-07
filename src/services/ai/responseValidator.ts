@@ -7,7 +7,7 @@
 
 import type { Resume } from '@resume-types/resume.types';
 import type { Improvement } from '@resume-types/enhancement.types';
-import type { AIResponse, ReviewResponse } from '@services/ai/enhancement.types';
+import type { AIResponse, ReviewResponse } from '@services/ai/ai.types';
 import { validateResume } from '@utils/resumeParser';
 import { logger } from '@utils/logger';
 
@@ -51,7 +51,7 @@ const DEFAULT_OPTIONS: Required<ResponseValidationOptions> = {
 };
 
 /**
- * Valid improvement types (matching Improvement interface from enhancement.types)
+ * Valid improvement types (matching Improvement interface from types/enhancement.types)
  */
 const VALID_IMPROVEMENT_TYPES = [
   'bulletPoint',

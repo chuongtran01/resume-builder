@@ -8,7 +8,7 @@ import type {
   AIRequest,
   ReviewRequest,
   ReviewResult,
-} from '@services/ai/enhancement.types';
+} from '@services/ai/ai.types';
 import type { ParsedJobDescription } from '@utils/jobParser';
 
 export interface BuildReviewRequestInput {

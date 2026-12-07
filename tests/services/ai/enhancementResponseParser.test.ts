@@ -9,7 +9,7 @@ import {
 import type {
   AIResponse,
   ReviewResponse,
-} from '../../../src/services/ai/enhancement.types';
+} from '../../../src/services/ai/ai.types';
 import type { Resume } from '../../../src/types/resume.types';
 import type { ParsedJobDescription } from '../../../src/utils/jobParser';
 

@@ -6,7 +6,7 @@ import {
   buildModifyRequest,
   buildReviewRequest,
 } from '../../../src/services/ai/enhancementRequestBuilder';
-import type { ReviewResult } from '../../../src/services/ai/enhancement.types';
+import type { ReviewResult } from '../../../src/services/ai/ai.types';
 import type { Resume } from '../../../src/types/resume.types';
 import type { ParsedJobDescription } from '../../../src/utils/jobParser';
 

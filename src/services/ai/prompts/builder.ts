@@ -12,7 +12,7 @@ import type {
 } from './types';
 import type { Resume } from '@resume-types/resume.types';
 import type { ParsedJobDescription } from '@utils/jobParser';
-import type { ReviewResult } from '@services/ai/enhancement.types';
+import type { ReviewResult } from '@services/ai/ai.types';
 import { loadPromptTemplateText, renderPromptTemplate } from './templateLoader';
 import { logger } from '@utils/logger';
 import * as crypto from 'crypto';

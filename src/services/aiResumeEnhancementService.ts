@@ -15,7 +15,7 @@ import type {
   AIResponse,
   ReviewResult,
   ResumeAIClient,
-} from '@services/ai/enhancement.types';
+} from '@services/ai/ai.types';
 import type { ParsedJobDescription } from '@utils/jobParser';
 import { parseJobDescription } from '@utils/jobParser';
 import {

@@ -11,7 +11,7 @@ import type {
   ResumeAIClient,
   ReviewRequest,
   ReviewResponse,
-} from './enhancement.types';
+} from './ai.types';
 import { buildReviewPromptMessages, buildModifyPromptMessages } from '@services/ai/prompts';
 import { InvalidResponseError } from './provider.types';
 import { validateResume } from '@utils/resumeParser';

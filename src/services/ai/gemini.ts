@@ -4,17 +4,15 @@
  * Routes Gemini resume generation through the AI SDK adapter.
  */
 
-import type {
-  AIProviderConfig,
-  ProviderInfo,
-} from '@services/ai/provider.types';
+import type { ProviderInfo } from '@services/ai/provider.types';
+import type { GeminiProviderConfig } from '@services/ai/config';
 import type {
   AIRequest,
   AIResponse,
   ResumeAIClient,
   ReviewRequest,
   ReviewResponse,
-} from '@services/ai/enhancement.types';
+} from '@services/ai/ai.types';
 import {
   AIProviderError,
   RateLimitError,
@@ -30,22 +28,9 @@ import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { logger } from '@utils/logger';
 
 /**
- * Gemini provider configuration
+ * Gemini client configuration: the loaded provider config plus optional token limit.
  */
-export interface GeminiConfig extends AIProviderConfig {
-  /** API key for Google AI */
-  apiKey: string;
-  /** Model to use - supports latest models from official docs */
-  model: 'gemini-3.1-pro' | 'gemini-3.5-flash';
-  /** Temperature (0-1) for creativity control */
-  temperature?: number;
-  /** Request timeout in milliseconds */
-  timeout?: number;
-  /** Maximum retry attempts */
-  maxRetries?: number;
-  /** Retry delay base in milliseconds */
-  retryDelayBase?: number;
-}
+export type GeminiConfig = GeminiProviderConfig & { maxTokens?: number };
 
 /**
  * Default configuration values

@@ -10,7 +10,7 @@ import type {
   ReviewRequest,
   ReviewResponse,
   ReviewResult,
-} from '../../../src/services/ai/enhancement.types';
+} from '../../../src/services/ai/ai.types';
 
 describe('AI Enhancement Types', () => {
   const sampleResume = {

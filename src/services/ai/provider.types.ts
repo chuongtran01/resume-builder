@@ -10,7 +10,7 @@ export type {
   ReviewRequest,
   ReviewResponse,
   ReviewResult,
-} from './enhancement.types';
+} from './ai.types';
 
 /**
  * AI client information
