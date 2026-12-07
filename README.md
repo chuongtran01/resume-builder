@@ -1,6 +1,6 @@
 # Resume Builder
 
-A CLI that generates ATS-friendly PDF or HTML resumes from a single JSON file, with optional AI tailoring to a job description (Gemini or Claude).
+A CLI that generates ATS-friendly PDF or HTML resumes from a single JSON file, with optional AI tailoring to a job description (Gemini, Claude or OpenAI).
 
 ## Features
 
@@ -28,9 +28,9 @@ cp .env.example .env
 Then set your provider and key in `.env`:
 
 ```bash
-AI_PROVIDER=google        # google (default) or anthropic
+AI_PROVIDER=google        # google (default), anthropic or openai
 AI_API_KEY=your-api-key-here
-# AI_MODEL=gemini-3.1-pro # optional; defaults: google -> gemini-3.1-pro, anthropic -> claude-sonnet-5-5
+# AI_MODEL=gemini-3.1-pro # optional; defaults: google -> gemini-3.1-pro, anthropic -> claude-sonnet-5-5, openai -> gpt-5
 ```
 
 Other optional settings are `AI_TEMPERATURE`, `AI_TIMEOUT` (ms) and `AI_MAX_RETRIES`.
@@ -202,7 +202,7 @@ npm run format   # Format with Prettier
 - Add `AI_API_KEY=your-api-key-here` to the `.env` file, and set `AI_PROVIDER` if you aren't using Google
 
 **Error: "Unsupported AI provider"**
-- `AI_PROVIDER` must be `google` or `anthropic`
+- `AI_PROVIDER` must be `google`, `anthropic` or `openai`
 
 **Error: "Rate limit exceeded"**
 - The provider's API has rate limits. Wait a few minutes and try again

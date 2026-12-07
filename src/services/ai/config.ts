@@ -14,7 +14,7 @@ const envResult = loadDotenv();
 const envVars = envResult.parsed || {};
 
 /** Providers the CLI can talk to. Add one here and in `createModel`. */
-export const SUPPORTED_PROVIDERS = ['google', 'anthropic'] as const;
+export const SUPPORTED_PROVIDERS = ['google', 'anthropic', 'openai'] as const;
 export type AIProvider = (typeof SUPPORTED_PROVIDERS)[number];
 
 export const DEFAULT_PROVIDER: AIProvider = 'google';
@@ -23,6 +23,7 @@ export const DEFAULT_PROVIDER: AIProvider = 'google';
 export const DEFAULT_MODELS: Record<AIProvider, string> = {
   google: 'gemini-3.1-pro',
   anthropic: 'claude-sonnet-5-5',
+  openai: 'gpt-5',
 };
 
 export interface AIConfig {

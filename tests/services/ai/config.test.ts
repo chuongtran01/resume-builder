@@ -290,6 +290,16 @@ describe('AI Configuration Management', () => {
       expect(config?.model).toBe('claude-sonnet-5-5');
     });
 
+    it('selects openai with its default model', async () => {
+      process.env.AI_PROVIDER = 'openai';
+      process.env.AI_API_KEY = 'key';
+
+      const config = await loadAIConfig({ loadFromFile: false });
+
+      expect(config?.provider).toBe('openai');
+      expect(config?.model).toBe('gpt-5');
+    });
+
     it('reads the generic AI_* variables', async () => {
       process.env.AI_PROVIDER = 'Anthropic';
       process.env.AI_API_KEY = 'key';

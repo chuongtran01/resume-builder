@@ -8,6 +8,7 @@
 
 import { createAnthropic } from '@ai-sdk/anthropic';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
+import { createOpenAI } from '@ai-sdk/openai';
 import type { LanguageModel } from 'ai';
 import type { AIConfig } from '@services/ai/config';
 
@@ -25,6 +26,10 @@ export function createModel(config: Pick<AIConfig, 'provider' | 'apiKey' | 'mode
     case 'anthropic': {
       const anthropic = createAnthropic({ apiKey: config.apiKey });
       return anthropic(config.model);
+    }
+    case 'openai': {
+      const openai = createOpenAI({ apiKey: config.apiKey });
+      return openai(config.model);
     }
     default:
       throw new Error(`Unsupported AI provider: ${String(config.provider)}`);

@@ -5,7 +5,7 @@
 import { createModel } from '@services/ai/model';
 
 describe('createModel', () => {
-  const modelOf = (provider: 'google' | 'anthropic', model: string): { modelId: string; provider: string } =>
+  const modelOf = (provider: 'google' | 'anthropic' | 'openai', model: string): { modelId: string; provider: string } =>
     createModel({ provider, apiKey: 'k', model }) as { modelId: string; provider: string };
 
   it('maps gemini-3.1-pro to the preview model id', () => {
@@ -22,6 +22,12 @@ describe('createModel', () => {
     const model = modelOf('anthropic', 'claude-sonnet-5-5');
     expect(model.modelId).toBe('claude-sonnet-5-5');
     expect(model.provider).toContain('anthropic');
+  });
+
+  it('creates openai models', () => {
+    const model = modelOf('openai', 'gpt-5');
+    expect(model.modelId).toBe('gpt-5');
+    expect(model.provider).toContain('openai');
   });
 
   it('throws for unsupported providers', () => {
