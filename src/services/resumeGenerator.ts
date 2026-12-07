@@ -91,7 +91,7 @@ async function autofitResumeToPage(
     });
 
     // Render initial HTML with multiplier 1.0 (11pt base)
-    let html = template.render(resume, { multiplier: MAX_MULTIPLIER });
+    const html = template.render(resume, { multiplier: MAX_MULTIPLIER });
 
     // Check initial page count (reuse page)
     logger.debug('Checking initial page count...');
@@ -378,11 +378,13 @@ export async function generateResumeFromObject(
 }
 
 /**
- * Generates HTML string from Resume object (useful for API responses)
+ * Generates HTML string from Resume object
  * @param resume - Resume object
  * @param options - Generator options
  * @returns HTML string
  */
+// Kept async so callers get a Promise and thrown errors surface as rejections.
+// eslint-disable-next-line @typescript-eslint/require-await
 export async function generateResumeHtml(
   resume: Resume
 ): Promise<string> {

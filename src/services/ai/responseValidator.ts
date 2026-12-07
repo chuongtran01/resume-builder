@@ -320,7 +320,7 @@ function attemptJsonRecovery(
     const jsonMatch = rawResponse.match(/```(?:json)?\s*(\{[\s\S]*?\})\s*```/);
     if (jsonMatch && jsonMatch[1]) {
       try {
-        const recovered = JSON.parse(jsonMatch[1]);
+        const recovered: unknown = JSON.parse(jsonMatch[1]);
         return { success: true, recovered, errors: [] };
       } catch (e) {
         errors.push('Found JSON in code block but parsing failed');
@@ -331,7 +331,7 @@ function attemptJsonRecovery(
     const objectMatch = rawResponse.match(/\{[\s\S]*\}/);
     if (objectMatch && objectMatch[0]) {
       try {
-        const recovered = JSON.parse(objectMatch[0]);
+        const recovered: unknown = JSON.parse(objectMatch[0]);
         return { success: true, recovered, errors: [] };
       } catch (e) {
         errors.push('Found JSON-like structure but parsing failed');
@@ -339,11 +339,11 @@ function attemptJsonRecovery(
     }
 
     // Try to fix common JSON issues
-    let fixed = rawResponse
+    const fixed = rawResponse
       .replace(/,\s*}/g, '}') // Remove trailing commas before }
       .replace(/,\s*]/g, ']') // Remove trailing commas before ]
       .replace(/([{,]\s*)(\w+)(\s*):/g, '$1"$2":') // Add quotes to unquoted keys
-      .replace(/:\s*([^",\[\]{}]+)(\s*[,}\]])/g, (match, value, suffix) => {
+      .replace(/:\s*([^",[\]{}]+)(\s*[,}\]])/g, (match: string, value: string, suffix: string) => {
         // Add quotes to unquoted string values
         const trimmed = value.trim();
         if (!trimmed.match(/^(true|false|null|\d+)$/)) {
@@ -353,7 +353,7 @@ function attemptJsonRecovery(
       });
 
     try {
-      const recovered = JSON.parse(fixed);
+      const recovered: unknown = JSON.parse(fixed);
       return { success: true, recovered, errors: [] };
     } catch (e) {
       errors.push('Attempted JSON fixes but parsing still failed');
@@ -512,7 +512,7 @@ function generateSuggestions(
  * @returns Validation result
  */
 export function validateResponseFormat(
-  response: string | unknown,
+  response: unknown,
   type: 'ai' | 'review',
   options: ResponseValidationOptions = {}
 ): ResponseValidationResult {

@@ -19,6 +19,28 @@ program
 
 // Configure logger verbose mode (will be set per command)
 
+interface GenerateOptions {
+  input?: string;
+  output?: string;
+  format: string;
+  validate: boolean;
+  verbose: boolean;
+}
+
+interface ValidateOptions {
+  input?: string;
+  verbose: boolean;
+}
+
+interface EnhanceOptions {
+  input?: string;
+  job?: string;
+  output: string;
+  format: string;
+  aiTemperature?: number;
+  verbose: boolean;
+}
+
 // Generate resume command (will be implemented in Task 8.2)
 program
   .command('generate')
@@ -29,7 +51,7 @@ program
   .option('-f, --format <format>', 'Output format (pdf, html)', 'pdf')
   .option('--validate', 'Run ATS validation', false)
   .option('-v, --verbose', 'Enable verbose logging', false)
-  .action(async (options) => {
+  .action(async (options: GenerateOptions) => {
     try {
       // Set verbose mode if requested
       if (options.verbose) {
@@ -46,7 +68,7 @@ program
       if (!options.input) {
         logger.error('❌ Error: --input is required');
         logger.info('💡 Tip: Use --input <path> to specify the resume JSON file');
-        logger.info('   Example: --input examples/resume.json');
+        logger.info('   Example: --input examples/mock-resume.json');
         program.help();
         process.exit(1);
       }
@@ -235,7 +257,7 @@ program
   .description('Validate a resume JSON file for ATS compliance')
   .option('-i, --input <path>', 'Path to resume.json file (required)')
   .option('-v, --verbose', 'Enable verbose logging', false)
-  .action(async (options) => {
+  .action(async (options: ValidateOptions) => {
     try {
       // Set verbose mode if requested
       if (options.verbose) {
@@ -245,7 +267,7 @@ program
       if (!options.input) {
         logger.error('❌ Error: --input is required');
         logger.info('💡 Tip: Use --input <path> to specify the resume JSON file');
-        logger.info('   Example: --input examples/resume.json');
+        logger.info('   Example: --input examples/mock-resume.json');
         program.help();
         process.exit(1);
       }
@@ -367,7 +389,7 @@ program
   .option('-f, --format <format>', 'Output format (pdf, html)', 'pdf')
   .option('--ai-temperature <temp>', 'AI temperature 0-1 (default: 0.7)', parseFloat)
   .option('-v, --verbose', 'Enable verbose logging', false)
-  .action(async (options) => {
+  .action(async (options: EnhanceOptions) => {
     try {
       // Set verbose mode if requested
       if (options.verbose) {
@@ -381,7 +403,7 @@ program
       if (!options.input) {
         logger.error('❌ Error: --input is required');
         logger.info('💡 Tip: Use --input <path> to specify the resume JSON file');
-        logger.info('   Example: --input examples/resume.json');
+        logger.info('   Example: --input examples/mock-resume.json');
         program.help();
         process.exit(1);
       }
@@ -389,7 +411,7 @@ program
       if (!options.job) {
         logger.error('❌ Error: --job is required');
         logger.info('💡 Tip: Use --job <path> to specify the job description file');
-        logger.info('   Example: --job examples/jobDescription.txt');
+        logger.info('   Example: --job examples/mock-job-description.txt');
         program.help();
         process.exit(1);
       }

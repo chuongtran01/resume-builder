@@ -183,11 +183,11 @@ export function buildReviewPromptMessages(
   let enhancedOptions: EnhancedPromptBuilderOptions = {};
 
   if ('resume' in contextOrResume && 'jobInfo' in contextOrResume) {
-    context = contextOrResume as PromptContext;
+    context = contextOrResume;
     enhancedOptions = (optionsOrJobInfo as PromptBuilderOptions) || {};
   } else {
     context = {
-      resume: contextOrResume as Resume,
+      resume: contextOrResume,
       jobInfo: optionsOrJobInfo as ParsedJobDescription,
       options: (options as Record<string, unknown>) || {},
     };
@@ -281,11 +281,11 @@ export function buildModifyPromptMessages(
   let enhancedOptions: EnhancedPromptBuilderOptions = {};
 
   if ('resume' in contextOrResume && 'jobInfo' in contextOrResume) {
-    context = contextOrResume as PromptContext;
+    context = contextOrResume;
     enhancedOptions = (optionsOrJobInfo as PromptBuilderOptions) || {};
   } else {
     context = {
-      resume: contextOrResume as Resume,
+      resume: contextOrResume,
       jobInfo: optionsOrJobInfo as ParsedJobDescription,
       reviewResult: reviewResultOrOptions as ReviewResult,
       options: (options as Record<string, unknown>) || {},

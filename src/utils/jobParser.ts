@@ -199,7 +199,7 @@ function extractRequiredSkills(text: string): string[] {
       if (match[1]) {
         const requirementsText = match[1];
         // Extract individual requirements (bullet points, numbered lists, etc.)
-        const items = requirementsText.split(/[•\-\*]\s*|\d+\.\s*/).filter(item => item.trim().length > 0);
+        const items = requirementsText.split(/[•\-*]\s*|\d+\.\s*/).filter(item => item.trim().length > 0);
         for (const item of items) {
           const trimmed = item.trim();
           if (trimmed.length > 5 && trimmed.length < 200) {
@@ -243,7 +243,7 @@ function extractPreferredSkills(text: string): string[] {
       if (match[1]) {
         const preferredText = match[1];
         // Extract individual items
-        const items = preferredText.split(/[•\-\*]\s*|\d+\.\s*/).filter(item => item.trim().length > 0);
+        const items = preferredText.split(/[•\-*]\s*|\d+\.\s*/).filter(item => item.trim().length > 0);
         for (const item of items) {
           const trimmed = item.trim();
           if (trimmed.length > 5 && trimmed.length < 200) {
@@ -278,7 +278,7 @@ function extractRequirements(text: string): string[] {
   const requirementsMatch = text.match(/(?:requirements?|must\s+have|required|qualifications?)[:\s]+(.*?)(?:\n\n|\n[A-Z][a-z]+\s*:|$)/is);
   if (requirementsMatch && requirementsMatch[1]) {
     const items = requirementsMatch[1]
-      .split(/[•\-\*]\s*|\d+\.\s*/)
+      .split(/[•\-*]\s*|\d+\.\s*/)
       .map(item => item.trim())
       .filter(item => item.length > 5 && item.length < 500);
     requirements.push(...items);
@@ -288,7 +288,7 @@ function extractRequirements(text: string): string[] {
   const preferredMatch = text.match(/(?:preferred|nice\s+to\s+have|bonus|plus|advantage)[:\s]+(.*?)(?:\n\n|\n[A-Z][a-z]+\s*:|$)/is);
   if (preferredMatch && preferredMatch[1]) {
     const items = preferredMatch[1]
-      .split(/[•\-\*]\s*|\d+\.\s*/)
+      .split(/[•\-*]\s*|\d+\.\s*/)
       .map(item => item.trim())
       .filter(item => item.length > 5 && item.length < 500);
     requirements.push(...items);

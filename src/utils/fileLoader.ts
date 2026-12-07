@@ -114,7 +114,7 @@ export async function loadJsonFile(filePath: string): Promise<unknown> {
   // Read and parse JSON
   try {
     const content = await fs.readFile(filePath, 'utf-8');
-    return JSON.parse(content);
+    return JSON.parse(content) as unknown;
   } catch (error) {
     if (error instanceof SyntaxError) {
       throw new InvalidJsonError(filePath, error);
