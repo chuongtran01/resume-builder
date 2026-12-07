@@ -33,8 +33,6 @@ AI_API_KEY=your-api-key-here
 # AI_MODEL=gemini-3.1-pro # optional; defaults: google -> gemini-3.1-pro, anthropic -> claude-sonnet-5-5, openai -> gpt-5
 ```
 
-Other optional settings are `AI_TIMEOUT` (ms) and `AI_MAX_RETRIES`.
-
 ### 2. Use the Makefile
 
 A `Makefile` wraps the common commands. Run `make help` to list them.
@@ -208,14 +206,14 @@ npm run format   # Format with Prettier
 - Check your API quota with your provider
 
 **Error: "Request timeout"**
-- The default timeout is 30 seconds. For large resumes, increase `AI_TIMEOUT` (ms) in `.env`
+- Requests time out after 120 seconds (`AI_TIMEOUT_MS` in `src/cli/index.ts`)
 - Try setting `AI_MODEL` in `.env` to a faster model
 - Check your network connection
 
 **Error: "Invalid response"**
 - This usually indicates the AI response didn't match the expected format
 - Try running with `--verbose` flag to see detailed error messages
-- Failed requests are retried automatically (`AI_MAX_RETRIES`)
+- Failed requests are retried automatically (twice)
 
 **AI enhancement produces unexpected results**
 - Set `AI_MODEL` in `.env` to the model you want to use

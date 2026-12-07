@@ -18,8 +18,6 @@ const ENV_NAMES = [
   'AI_PROVIDER',
   'AI_API_KEY',
   'AI_MODEL',
-  'AI_TIMEOUT',
-  'AI_MAX_RETRIES',
 ];
 
 describe('AI Configuration Management', () => {
@@ -212,27 +210,12 @@ describe('AI Configuration Management', () => {
 
     it('uses the provider default model when none is set', async () => {
       process.env.AI_API_KEY = 'test-key';
-      process.env.AI_TIMEOUT = '45000';
-      process.env.AI_MAX_RETRIES = '5';
 
       const config = await loadAIConfig({
         loadFromFile: false,
       });
 
       expect(config?.model).toBe('gemini-3.1-pro');
-      expect(config?.timeout).toBe(45000);
-      expect(config?.maxRetries).toBe(5);
-    });
-
-    it('ignores invalid numeric environment variables', async () => {
-      process.env.AI_API_KEY = 'test-key';
-      process.env.AI_TIMEOUT = '0';
-
-      const config = await loadAIConfig({
-        loadFromFile: false,
-      });
-
-      expect(config?.timeout).toBeUndefined();
     });
   });
 
@@ -278,8 +261,6 @@ describe('AI Configuration Management', () => {
       process.env.AI_PROVIDER = 'Anthropic';
       process.env.AI_API_KEY = 'key';
       process.env.AI_MODEL = 'claude-haiku-5-5';
-      process.env.AI_TIMEOUT = '60000';
-      process.env.AI_MAX_RETRIES = '4';
 
       const config = await loadAIConfig({ loadFromFile: false });
 
@@ -287,8 +268,6 @@ describe('AI Configuration Management', () => {
         provider: 'anthropic',
         apiKey: 'key',
         model: 'claude-haiku-5-5',
-        timeout: 60000,
-        maxRetries: 4,
       });
     });
 

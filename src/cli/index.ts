@@ -11,6 +11,11 @@ import packageJson from '../../package.json';
 
 const program = new Command();
 
+/** Per-request timeout for AI calls; a review plus modify pass on a long resume can take a while */
+const AI_TIMEOUT_MS = 120_000;
+/** Retries after the first failed AI request (the SDK backs off between tries) */
+const AI_MAX_RETRIES = 2;
+
 // Set up program metadata
 program
   .name('resume-builder')
@@ -505,8 +510,8 @@ program
       const aiClient = createAISdkResumeClient({
         model: createModel(aiConfig),
         provider: aiConfig.provider,
-        timeout: aiConfig.timeout ?? 30000,
-        maxRetries: aiConfig.maxRetries ?? 2,
+        timeout: AI_TIMEOUT_MS,
+        maxRetries: AI_MAX_RETRIES,
       });
 
       logger.success('   ✅ AI client initialized');

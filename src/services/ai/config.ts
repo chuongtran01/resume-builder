@@ -33,10 +33,6 @@ export interface AIConfig {
   apiKey: string;
   /** Model id for the provider */
   model: string;
-  /** Request timeout in milliseconds */
-  timeout?: number;
-  /** Retries after the first attempt */
-  maxRetries?: number;
 }
 
 export interface ConfigValidationResult {
@@ -60,8 +56,6 @@ const ENV_VARS = {
   PROVIDER: 'AI_PROVIDER',
   API_KEY: 'AI_API_KEY',
   MODEL: 'AI_MODEL',
-  TIMEOUT: 'AI_TIMEOUT',
-  MAX_RETRIES: 'AI_MAX_RETRIES',
 } as const;
 
 function getEnvVar(name: string): string | undefined {
@@ -84,15 +78,6 @@ function resolveEnvVar(value: string): string {
   return value;
 }
 
-function parsePositiveInteger(value: string | undefined): number | undefined {
-  if (!value) {
-    return undefined;
-  }
-
-  const parsed = parseInt(value, 10);
-  return !isNaN(parsed) && parsed > 0 ? parsed : undefined;
-}
-
 function isProvider(value: string): value is AIProvider {
   return (SUPPORTED_PROVIDERS as readonly string[]).includes(value);
 }
@@ -112,19 +97,6 @@ function loadFromEnvironment(): Partial<AIConfig> | undefined {
     apiKey,
     model: getEnvVar(ENV_VARS.MODEL) || (isProvider(provider) ? DEFAULT_MODELS[provider] : undefined),
   };
-
-  const timeout = parsePositiveInteger(getEnvVar(ENV_VARS.TIMEOUT));
-  if (timeout !== undefined) {
-    config.timeout = timeout;
-  }
-
-  const maxRetriesEnv = getEnvVar(ENV_VARS.MAX_RETRIES);
-  if (maxRetriesEnv) {
-    const maxRetries = parseInt(maxRetriesEnv, 10);
-    if (!isNaN(maxRetries) && maxRetries >= 0) {
-      config.maxRetries = maxRetries;
-    }
-  }
 
   return config;
 }
@@ -203,18 +175,6 @@ function validateConfig(config: AIConfig | undefined): ConfigValidationResult {
   // For an unsupported provider there is no default model, so that error is enough
   if (isProvider(config.provider) && (!config.model || config.model.trim() === '')) {
     errors.push('AI model is required');
-  }
-
-  if (config.timeout !== undefined) {
-    if (typeof config.timeout !== 'number' || config.timeout <= 0) {
-      errors.push('AI timeout must be a positive number');
-    }
-  }
-
-  if (config.maxRetries !== undefined) {
-    if (typeof config.maxRetries !== 'number' || config.maxRetries < 0) {
-      errors.push('AI maxRetries must be a non-negative number');
-    }
   }
 
   return { valid: errors.length === 0, errors, warnings };
