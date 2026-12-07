@@ -124,15 +124,15 @@ npm run dev -- enhanceResume \
 Minimal usage (all defaults):
 ```bash
 npm run dev -- enhanceResume \
-  --input examples/resume.json \
-  --job examples/job-description.txt
+  --input examples/mock-resume.json \
+  --job examples/mock-job-description.txt
 ```
 
 With custom temperature:
 ```bash
 npm run dev -- enhanceResume \
-  --input examples/resume.json \
-  --job examples/job-description.txt \
+  --input examples/mock-resume.json \
+  --job examples/mock-job-description.txt \
   --ai-temperature 0.8
 ```
 
@@ -206,8 +206,9 @@ resume-builder/
 │   ├── utils/             # Utility functions
 │   ├── cli/               # CLI interface
 │   └── api/               # REST API server
-├── resume-sections/       # Reusable resume sections (JSON)
-├── examples/              # Example files
+├── examples/              # Example resume, job description, and sample output
+│   ├── resume-sections/   # Reusable resume sections (JSON)
+│   └── output/            # Sample enhanced output
 └── tests/                 # Test files
 ```
 
@@ -217,12 +218,13 @@ See [API.md](./API.md#resume-json-schema) for detailed schema documentation.
 
 ## AI Enhancement Examples
 
-Example AI-enhanced resumes are available in the `enhanced-examples/` directory:
+Example AI-enhanced resumes are available in the `examples/` directory:
 
 - `mock-resume.json` - Original resume
-- `mock-resume-enhanced.json` - Enhanced resume with change tracking
-- `mock-resume-enhanced.pdf` - Enhanced resume PDF
-- `mock-resume-enhanced.md` - Detailed markdown report of all changes
+- `mock-job-description.txt` - Job description used for enhancement
+- `output/mock-resume-enhanced.json` - Enhanced resume with change tracking
+- `output/mock-resume-enhanced.pdf` - Enhanced resume PDF
+- `output/mock-resume-enhanced.md` - Detailed markdown report of all changes
 
 These examples demonstrate:
 - Natural keyword integration
@@ -235,9 +237,9 @@ To generate your own enhanced examples:
 
 ```bash
 npm run dev -- enhanceResume \
-  --input enhanced-examples/mock-resume.json \
-  --job enhanced-examples/mock-job-description.txt \
-  --output enhanced-examples
+  --input examples/mock-resume.json \
+  --job examples/mock-job-description.txt \
+  --output examples/output
 ```
 
 ## Development
