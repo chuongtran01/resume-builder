@@ -33,7 +33,7 @@ AI_API_KEY=your-api-key-here
 # AI_MODEL=gemini-3.1-pro # optional; defaults: google -> gemini-3.1-pro, anthropic -> claude-sonnet-5-5
 ```
 
-Other optional settings are `AI_TEMPERATURE`, `AI_TIMEOUT` (ms) and `AI_MAX_RETRIES`. The older `GEMINI_*` variables still work when the provider is `google`.
+Other optional settings are `AI_TEMPERATURE`, `AI_TIMEOUT` (ms) and `AI_MAX_RETRIES`.
 
 ### 2. Use the Makefile
 

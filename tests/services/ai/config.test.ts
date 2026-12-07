@@ -21,11 +21,6 @@ const ENV_NAMES = [
   'AI_TEMPERATURE',
   'AI_TIMEOUT',
   'AI_MAX_RETRIES',
-  'GEMINI_API_KEY',
-  'GEMINI_MODEL',
-  'GEMINI_TEMPERATURE',
-  'GEMINI_TIMEOUT',
-  'GEMINI_MAX_RETRIES',
 ];
 
 describe('AI Configuration Management', () => {
@@ -58,9 +53,9 @@ describe('AI Configuration Management', () => {
     });
 
     it('loads configuration from environment variables', async () => {
-      process.env.GEMINI_API_KEY = 'test-api-key-123';
-      process.env.GEMINI_MODEL = 'gemini-3.5-flash';
-      process.env.GEMINI_TEMPERATURE = '0.8';
+      process.env.AI_API_KEY = 'test-api-key-123';
+      process.env.AI_MODEL = 'gemini-3.5-flash';
+      process.env.AI_TEMPERATURE = '0.8';
 
       const config = await loadAIConfig({
         loadFromFile: false,
@@ -72,8 +67,8 @@ describe('AI Configuration Management', () => {
     });
 
     it('accepts gemini-3.5-flash from environment variables', async () => {
-      process.env.GEMINI_API_KEY = 'test-api-key-123';
-      process.env.GEMINI_MODEL = 'gemini-3.5-flash';
+      process.env.AI_API_KEY = 'test-api-key-123';
+      process.env.AI_MODEL = 'gemini-3.5-flash';
 
       const config = await loadAIConfig({
         loadFromFile: false,
@@ -120,10 +115,10 @@ describe('AI Configuration Management', () => {
     });
 
     it('resolves environment variable references in config files', async () => {
-      process.env.GEMINI_API_KEY = 'env-resolved-key';
+      process.env.AI_API_KEY = 'env-resolved-key';
 
       await fs.writeJSON(configPath, {
-        apiKey: '${GEMINI_API_KEY}',
+        apiKey: '${AI_API_KEY}',
         model: 'gemini-3.5-flash',
       });
 
@@ -150,8 +145,8 @@ describe('AI Configuration Management', () => {
     });
 
     it('merges environment and file config with file taking precedence', async () => {
-      process.env.GEMINI_API_KEY = 'env-key';
-      process.env.GEMINI_MODEL = 'gemini-3.5-flash';
+      process.env.AI_API_KEY = 'env-key';
+      process.env.AI_MODEL = 'gemini-3.5-flash';
 
       await fs.writeJSON(configPath, {
         apiKey: 'file-key',
@@ -238,10 +233,10 @@ describe('AI Configuration Management', () => {
     });
 
     it('uses the provider default model when none is set', async () => {
-      process.env.GEMINI_API_KEY = 'test-key';
-      process.env.GEMINI_TEMPERATURE = '0.75';
-      process.env.GEMINI_TIMEOUT = '45000';
-      process.env.GEMINI_MAX_RETRIES = '5';
+      process.env.AI_API_KEY = 'test-key';
+      process.env.AI_TEMPERATURE = '0.75';
+      process.env.AI_TIMEOUT = '45000';
+      process.env.AI_MAX_RETRIES = '5';
 
       const config = await loadAIConfig({
         loadFromFile: false,
@@ -254,9 +249,9 @@ describe('AI Configuration Management', () => {
     });
 
     it('ignores invalid numeric environment variables', async () => {
-      process.env.GEMINI_API_KEY = 'test-key';
-      process.env.GEMINI_TEMPERATURE = 'invalid';
-      process.env.GEMINI_TIMEOUT = '0';
+      process.env.AI_API_KEY = 'test-key';
+      process.env.AI_TEMPERATURE = 'invalid';
+      process.env.AI_TIMEOUT = '0';
 
       const config = await loadAIConfig({
         loadFromFile: false,
@@ -313,38 +308,6 @@ describe('AI Configuration Management', () => {
         timeout: 60000,
         maxRetries: 4,
       });
-    });
-
-    it('still honors legacy GEMINI_* variables for google', async () => {
-      process.env.GEMINI_API_KEY = 'legacy-key';
-      process.env.GEMINI_MODEL = 'gemini-3.5-flash';
-      process.env.GEMINI_TIMEOUT = '1234';
-
-      const config = await loadAIConfig({ loadFromFile: false });
-
-      expect(config?.provider).toBe('google');
-      expect(config?.apiKey).toBe('legacy-key');
-      expect(config?.model).toBe('gemini-3.5-flash');
-      expect(config?.timeout).toBe(1234);
-    });
-
-    it('prefers AI_* over legacy GEMINI_* variables', async () => {
-      process.env.AI_API_KEY = 'new-key';
-      process.env.GEMINI_API_KEY = 'legacy-key';
-
-      const config = await loadAIConfig({ loadFromFile: false });
-
-      expect(config?.apiKey).toBe('new-key');
-    });
-
-    it('ignores legacy GEMINI_* variables for other providers', async () => {
-      process.env.AI_PROVIDER = 'anthropic';
-      process.env.GEMINI_API_KEY = 'legacy-key';
-      process.env.GEMINI_MODEL = 'gemini-3.5-flash';
-
-      const config = await loadAIConfig({ loadFromFile: false, validate: false });
-
-      expect(config).toBeUndefined();
     });
 
     it('lets the config file switch provider and drops the env model', async () => {

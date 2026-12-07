@@ -2,8 +2,7 @@
  * AI provider configuration.
  *
  * Loads provider, API key, model and request settings from .env (AI_*) and an
- * optional JSON config file. The legacy GEMINI_* variables still work when the
- * provider is Google.
+ * optional JSON config file.
  */
 
 import * as fs from 'fs-extra';
@@ -67,15 +66,6 @@ const ENV_VARS = {
   MAX_RETRIES: 'AI_MAX_RETRIES',
 } as const;
 
-/** Pre-multi-provider names, honored only for the Google provider */
-const LEGACY_ENV_VARS: Record<string, string> = {
-  AI_API_KEY: 'GEMINI_API_KEY',
-  AI_MODEL: 'GEMINI_MODEL',
-  AI_TEMPERATURE: 'GEMINI_TEMPERATURE',
-  AI_TIMEOUT: 'GEMINI_TIMEOUT',
-  AI_MAX_RETRIES: 'GEMINI_MAX_RETRIES',
-};
-
 function getEnvVar(name: string): string | undefined {
   if (process.env[name] !== undefined) {
     return process.env[name];
@@ -114,16 +104,7 @@ function loadFromEnvironment(): Partial<AIConfig> | undefined {
   // An unknown provider is reported by validation; keep the raw value so it shows up there.
   const provider = providerValue as AIProvider;
 
-  const read = (name: string): string | undefined => {
-    const value = getEnvVar(name);
-    if (value !== undefined) {
-      return value;
-    }
-    const legacy = LEGACY_ENV_VARS[name];
-    return provider === 'google' && legacy ? getEnvVar(legacy) : undefined;
-  };
-
-  const apiKey = read(ENV_VARS.API_KEY);
+  const apiKey = getEnvVar(ENV_VARS.API_KEY);
   if (!apiKey) {
     return undefined;
   }
@@ -131,10 +112,10 @@ function loadFromEnvironment(): Partial<AIConfig> | undefined {
   const config: Partial<AIConfig> = {
     provider,
     apiKey,
-    model: read(ENV_VARS.MODEL) || (isProvider(provider) ? DEFAULT_MODELS[provider] : undefined),
+    model: getEnvVar(ENV_VARS.MODEL) || (isProvider(provider) ? DEFAULT_MODELS[provider] : undefined),
   };
 
-  const temperature = read(ENV_VARS.TEMPERATURE);
+  const temperature = getEnvVar(ENV_VARS.TEMPERATURE);
   if (temperature) {
     const parsed = parseFloat(temperature);
     if (!isNaN(parsed) && parsed >= 0 && parsed <= 1) {
@@ -142,12 +123,12 @@ function loadFromEnvironment(): Partial<AIConfig> | undefined {
     }
   }
 
-  const timeout = parsePositiveInteger(read(ENV_VARS.TIMEOUT));
+  const timeout = parsePositiveInteger(getEnvVar(ENV_VARS.TIMEOUT));
   if (timeout !== undefined) {
     config.timeout = timeout;
   }
 
-  const maxRetriesEnv = read(ENV_VARS.MAX_RETRIES);
+  const maxRetriesEnv = getEnvVar(ENV_VARS.MAX_RETRIES);
   if (maxRetriesEnv) {
     const maxRetries = parseInt(maxRetriesEnv, 10);
     if (!isNaN(maxRetries) && maxRetries >= 0) {
