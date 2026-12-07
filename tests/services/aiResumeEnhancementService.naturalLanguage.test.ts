@@ -190,13 +190,6 @@ describe('Natural Language Enhancement Logic', () => {
       }
     });
 
-    it('should handle file reference skills', () => {
-      const skills = 'file:./skills.json';
-      const reordered = reorderSkills(skills, sampleJobInfo);
-
-      expect(reordered).toBe(skills);
-    });
-
     it('should handle undefined skills', () => {
       const reordered = reorderSkills(undefined, sampleJobInfo);
 

@@ -396,15 +396,6 @@ describe('TruthfulnessValidator', () => {
       expect(result.isTruthful).toBe(true);
     });
 
-    it('should handle file references in skills', () => {
-      const resumeWithFileRef: Resume = {
-        ...baseResume,
-        skills: 'file:./skills.json',
-      };
-
-      const result = validateTruthfulness(resumeWithFileRef, resumeWithFileRef);
-      expect(result.isTruthful).toBe(true);
-    });
   });
 
   describe('validateExperiencesOnly', () => {

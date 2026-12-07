@@ -6,7 +6,6 @@ A modular, ATS-friendly resume generator that accepts structured JSON input and 
 
 - 📄 Generate ATS-compliant resumes from structured JSON
 - 🤖 **AI-Powered Resume Enhancement** - Tailor your resume to specific job descriptions
-- 🔗 Support for reusable resume sections via file references
 - 💻 CLI interface for command-line usage
 - 🎨 ATS-safe classic resume template
 - ✅ Built-in ATS validation and compliance checking
@@ -187,7 +186,6 @@ resume-builder/
 │   ├── utils/             # Utility functions
 │   └── cli/               # CLI interface
 ├── examples/              # Example resume, job description, and sample output
-│   ├── resume-sections/   # Reusable resume sections (JSON)
 │   └── output/            # Sample enhanced output
 └── tests/                 # Test files
 ```

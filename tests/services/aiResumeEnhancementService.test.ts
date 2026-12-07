@@ -610,27 +610,5 @@ describe('AIResumeEnhancementService', () => {
       expect(result.missingSkills).toBeDefined();
     });
 
-    it('should handle file reference skills', async () => {
-      const resumeWithFileRef: Resume = {
-        ...sampleResume,
-        skills: 'file:./skills.json' as any,
-      };
-
-      mockAIProvider.modifyResume.mockResolvedValue({
-        ...sampleAIResponse,
-        enhancedResume: resumeWithFileRef,
-      });
-
-      const service = createTestWorkflow(mockAIProvider);
-      const result = await service.modifyResume(
-        resumeWithFileRef,
-        sampleReviewResult,
-        sampleParsedJob
-      );
-
-      expect(result).toBeDefined();
-      // Should handle file reference gracefully
-      expect(result.missingSkills).toBeDefined();
-    });
   });
 });

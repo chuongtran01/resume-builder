@@ -6,7 +6,6 @@ import * as fs from 'fs-extra';
 import * as path from 'path';
 import {
   parseResume,
-  parseResumeFromString,
   validateResume,
   ResumeValidationError,
 } from '@utils/resumeParser';
@@ -168,10 +167,9 @@ describe('resumeParser', () => {
       expect(parsed.experience).toHaveLength(1);
     });
 
-    it('should resolve file references in resume', async () => {
-      // Create education file
-      const educationFile = path.join(testDir, 'education.json');
-      await fs.writeJson(educationFile, [
+    it('should parse inline sections', async () => {
+      const resumeFile = path.join(testDir, 'resume.json');
+      const education = [
         {
           institution: 'Test University',
           degree: 'Bachelor of Science',
@@ -179,11 +177,8 @@ describe('resumeParser', () => {
           startDate: '2016',
           endDate: '2020-05',
         },
-      ]);
-
-      // Create resume with file reference
-      const resumeFile = path.join(testDir, 'resume.json');
-      const resume = {
+      ];
+      await fs.writeJson(resumeFile, {
         personalInfo: {
           name: 'John Doe',
           email: 'john@example.com',
@@ -200,22 +195,36 @@ describe('resumeParser', () => {
             bulletPoints: ['Did something'],
           },
         ],
-        education: `file:${path.relative(testDir, educationFile)}`,
-      };
-
-      await fs.writeJson(resumeFile, resume);
+        education,
+      });
 
       const parsed = await parseResume({ resumePath: resumeFile });
-      expect(parsed.education).toBeDefined();
-      expect(parsed.education).toEqual([
-        {
-          institution: 'Test University',
-          degree: 'Bachelor of Science',
-          field: 'Computer Science',
-          startDate: '2016',
-          endDate: '2020-05',
+      expect(parsed.education).toEqual(education);
+    });
+
+    it('should reject file references (no longer supported)', async () => {
+      const resumeFile = path.join(testDir, 'resume.json');
+      await fs.writeJson(resumeFile, {
+        personalInfo: {
+          name: 'John Doe',
+          email: 'john@example.com',
+          phone: '+1 123-456-7890',
+          location: 'San Francisco, CA',
         },
-      ]);
+        experience: [
+          {
+            company: 'Test Corp',
+            role: 'Software Engineer',
+            startDate: '2020-01',
+            endDate: 'Present',
+            location: 'Remote',
+            bulletPoints: ['Did something'],
+          },
+        ],
+        education: 'file:./education.json',
+      });
+
+      await expect(parseResume({ resumePath: resumeFile })).rejects.toThrow(ResumeValidationError);
     });
 
     it('should throw error for missing file', async () => {
@@ -267,40 +276,6 @@ describe('resumeParser', () => {
         validate: false,
       });
       expect(parsed.personalInfo.name).toBe('John Doe');
-    });
-  });
-
-  describe('parseResumeFromString', () => {
-    it('should parse resume from JSON string', async () => {
-      const resumeJson = JSON.stringify({
-        personalInfo: {
-          name: 'John Doe',
-          email: 'john@example.com',
-          phone: '+1 123-456-7890',
-          location: 'San Francisco, CA',
-        },
-        experience: [
-          {
-            company: 'Test Corp',
-            role: 'Software Engineer',
-            startDate: '2020-01',
-            endDate: 'Present',
-            location: 'Remote',
-            bulletPoints: ['Did something'],
-          },
-        ],
-      });
-
-      const parsed = await parseResumeFromString(resumeJson, testDir);
-      expect(parsed.personalInfo.name).toBe('John Doe');
-    });
-
-    it('should throw error for invalid JSON string', async () => {
-      const invalidJson = '{ invalid json }';
-
-      await expect(
-        parseResumeFromString(invalidJson, testDir)
-      ).rejects.toThrow();
     });
   });
 });

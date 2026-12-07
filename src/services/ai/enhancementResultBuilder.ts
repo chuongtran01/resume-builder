@@ -185,10 +185,6 @@ export function trackChanges(original: Resume, enhanced: Resume): ChangeDetail[]
 export function flattenSkills(skills: Resume['skills']): string[] {
   if (!skills) return [];
 
-  if (typeof skills === 'string' && skills.startsWith('file:')) {
-    return [];
-  }
-
   if (typeof skills === 'object' && skills !== null && 'categories' in skills) {
     const skillsObj = skills as { categories?: Array<{ items?: string[] }> };
     if (Array.isArray(skillsObj.categories)) {

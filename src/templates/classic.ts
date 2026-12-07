@@ -12,7 +12,6 @@ import {
   formatEducationDateRange,
   formatDate,
 } from './templateHelpers';
-import { isEducationArray } from '@resume-types/resume.types';
 import { registerTemplate } from './templateRegistry';
 
 /**
@@ -403,13 +402,9 @@ function renderEducation(education: Resume['education']): string {
     return '';
   }
 
-  let educationItems: string[] = [];
-
-  if (isEducationArray(education)) {
-    educationItems = education
-      .filter((edu) => !edu.disabled)
-      .map((edu) => renderEducationItem(edu));
-  }
+  const educationItems = education
+    .filter((edu) => !edu.disabled)
+    .map((edu) => renderEducationItem(edu));
 
   if (educationItems.length === 0) {
     return '';

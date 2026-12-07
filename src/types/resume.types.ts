@@ -1,6 +1,5 @@
 /**
  * Type definitions for the Resume JSON schema
- * Supports both direct objects and file references (file:./path/to/file.json)
  */
 
 /**
@@ -170,20 +169,8 @@ export interface Course {
 }
 
 /**
- * File reference type - supports loading sections from external JSON files
- * Format: "file:./path/to/file.json"
- */
-export type FileReference = `file:${string}`;
-
-/**
- * Union type for sections that can be either an object/array or a file reference
- */
-export type SectionOrFile<T> = T | FileReference;
-
-/**
  * Main Resume interface
  * All sections except personalInfo and experience are optional
- * Sections can be provided as objects/arrays or as file references
  */
 export interface Resume {
   /** Personal information (required) */
@@ -192,39 +179,18 @@ export interface Resume {
   summary?: string;
   /** Work experience (required) */
   experience: Experience[];
-  /** Education - can be an array or file reference (optional) */
-  education?: SectionOrFile<Education[]>;
-  /** Skills - can be object or file reference (optional) */
-  skills?: SectionOrFile<Skills>;
-  /** Certifications - can be array or file reference (optional) */
-  certifications?: SectionOrFile<Certification[]>;
-  /** Projects - can be array or file reference (optional) */
-  projects?: SectionOrFile<Project[]>;
-  /** Languages - can be array or file reference (optional) */
-  languages?: SectionOrFile<Language[]>;
-  /** Awards - can be array or file reference (optional) */
-  awards?: SectionOrFile<Award[]>;
-  /** Courses - can be array or file reference (optional) */
-  courses?: SectionOrFile<Course[]>;
-}
-
-/**
- * Type guard to check if a value is a file reference
- */
-export function isFileReference(value: unknown): value is FileReference {
-  return typeof value === 'string' && value.startsWith('file:');
-}
-
-/**
- * Type guard to check if education is an array of Education objects
- */
-export function isEducationArray(
-  education: SectionOrFile<Education[]>
-): education is Education[] {
-  return (
-    Array.isArray(education) &&
-    education.length > 0 &&
-    education[0] !== undefined &&
-    'institution' in education[0]
-  );
+  /** Education (optional) */
+  education?: Education[];
+  /** Skills (optional) */
+  skills?: Skills;
+  /** Certifications (optional) */
+  certifications?: Certification[];
+  /** Projects (optional) */
+  projects?: Project[];
+  /** Languages (optional) */
+  languages?: Language[];
+  /** Awards (optional) */
+  awards?: Award[];
+  /** Courses (optional) */
+  courses?: Course[];
 }

@@ -192,16 +192,18 @@ program
       process.exit(0);
     } catch (error) {
       // Import error types for type checking
-      const { FileNotFoundError, InvalidJsonError } = await import('@utils/fileLoader');
-      const { ResumeValidationError, MissingRequiredFieldError } = await import('@utils/resumeParser');
+      const {
+        FileNotFoundError,
+        InvalidJsonError,
+        ResumeValidationError,
+        MissingRequiredFieldError,
+      } = await import('@utils/resumeParser');
       const { PdfGenerationError } = await import('@utils/pdfGenerator');
 
       if (error instanceof FileNotFoundError) {
         logger.error(`\n❌ ${error.message}`);
         logger.info('💡 Suggestions:');
         logger.info('   - Check if the file path is correct');
-        logger.info('   - Ensure all referenced files exist');
-        logger.info('   - Verify file: references in your resume.json are valid');
       } else if (error instanceof InvalidJsonError) {
         logger.error(`\n❌ ${error.message}`);
         logger.info('💡 Suggestions:');
@@ -330,8 +332,12 @@ program
       process.exit(validation.isCompliant ? 0 : 1);
     } catch (error) {
       // Import error types for type checking
-      const { FileNotFoundError, InvalidJsonError } = await import('@utils/fileLoader');
-      const { ResumeValidationError, MissingRequiredFieldError } = await import('@utils/resumeParser');
+      const {
+        FileNotFoundError,
+        InvalidJsonError,
+        ResumeValidationError,
+        MissingRequiredFieldError,
+      } = await import('@utils/resumeParser');
 
       if (error instanceof FileNotFoundError) {
         logger.error(`\n❌ ${error.message}`);
@@ -605,8 +611,12 @@ program
       process.exit(0);
     } catch (error) {
       // Import error types for type checking
-      const { FileNotFoundError, InvalidJsonError } = await import('@utils/fileLoader');
-      const { ResumeValidationError, MissingRequiredFieldError } = await import('@utils/resumeParser');
+      const {
+        FileNotFoundError,
+        InvalidJsonError,
+        ResumeValidationError,
+        MissingRequiredFieldError,
+      } = await import('@utils/resumeParser');
       const { PdfGenerationError } = await import('@utils/pdfGenerator');
       const { JsonWriteError } = await import('@services/enhancedResumeGenerator');
       const { MarkdownWriteError } = await import('@services/mdGenerator');

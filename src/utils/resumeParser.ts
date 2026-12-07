@@ -1,17 +1,32 @@
 /**
  * Resume parser utility
- * Parses resume.json and resolves all file references
+ * Parses and validates resume.json
  */
 
 import * as fs from 'fs-extra';
-import * as path from 'path';
-import {
-  resolveFileReferences,
-  FileNotFoundError,
-  InvalidJsonError,
-} from '@utils/fileLoader';
 import { logger } from '@utils/logger';
 import type { Resume } from '@resume-types/resume.types';
+
+/**
+ * Error thrown when a file is not found
+ */
+export class FileNotFoundError extends Error {
+  constructor(filePath: string) {
+    super(`File not found: ${filePath}`);
+    this.name = 'FileNotFoundError';
+  }
+}
+
+/**
+ * Error thrown when JSON parsing fails
+ */
+export class InvalidJsonError extends Error {
+  constructor(filePath: string, originalError: Error) {
+    super(`Invalid JSON in file ${filePath}: ${originalError.message}`);
+    this.name = 'InvalidJsonError';
+    this.cause = originalError;
+  }
+}
 
 /**
  * Error thrown when required fields are missing
@@ -92,11 +107,7 @@ export function validateResume(resume: Partial<Resume>): string[] {
     });
   }
 
-  if (
-    resume.education &&
-    !Array.isArray(resume.education) &&
-    !(typeof resume.education === 'string' && resume.education.startsWith('file:'))
-  ) {
+  if (resume.education && !Array.isArray(resume.education)) {
     errors.push('education must be an array');
   }
 
@@ -104,9 +115,9 @@ export function validateResume(resume: Partial<Resume>): string[] {
 }
 
 /**
- * Parses a resume.json file and resolves all file references
+ * Parses a resume.json file and validates it
  * @param options - Parse options
- * @returns Fully resolved Resume object
+ * @returns Parsed Resume object
  * @throws {FileNotFoundError} If resume file doesn't exist}
  * @throws {InvalidJsonError} If JSON is invalid
  * @throws {ResumeValidationError} If validation fails
@@ -136,61 +147,7 @@ export async function parseResume(
     throw error;
   }
 
-  // Get base directory for resolving file references
-  const baseDir = path.dirname(path.resolve(resumePath));
-
-  logger.debug(`Resolving file references from base directory: ${baseDir}`);
-
-  // Resolve all file references
-  const resolvedResume = (await resolveFileReferences(rawResume, {
-    baseDir,
-  })) as Resume;
-
-  // Validate required fields
-  if (validate) {
-    const validationErrors = validateResume(resolvedResume);
-    if (validationErrors.length > 0) {
-      throw new ResumeValidationError(
-        'Resume validation failed',
-        validationErrors
-      );
-    }
-  }
-
-  logger.debug('Resume parsed and validated successfully');
-
-  return resolvedResume;
-}
-
-/**
- * Parses resume from a JSON string (useful for API)
- * @param jsonString - JSON string to parse
- * @param baseDir - Base directory for resolving file references
- * @param validate - Whether to validate required fields
- * @returns Fully resolved Resume object
- */
-export async function parseResumeFromString(
-  jsonString: string,
-  baseDir: string,
-  validate = true
-): Promise<Resume> {
-  logger.debug('Parsing resume from JSON string');
-
-  // Parse JSON
-  let rawResume: unknown;
-  try {
-    rawResume = JSON.parse(jsonString);
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      throw new InvalidJsonError('JSON string', error);
-    }
-    throw error;
-  }
-
-  // Resolve all file references
-  const resolvedResume = (await resolveFileReferences(rawResume, {
-    baseDir,
-  })) as Resume;
+  const resolvedResume = rawResume as Resume;
 
   // Validate required fields
   if (validate) {
