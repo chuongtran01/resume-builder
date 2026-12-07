@@ -10,43 +10,7 @@ export type {
   ReviewRequest,
   ReviewResponse,
   ReviewResult,
-} from './enhancement.types';
-
-/**
- * AI client information
- */
-export interface ProviderInfo {
-  /** Client name */
-  name: string;
-  /** Client display name */
-  displayName: string;
-  /** Supported models */
-  supportedModels: string[];
-  /** Default model */
-  defaultModel: string;
-  /** Client version */
-  version?: string;
-}
-
-/**
- * AI client configuration
- */
-export interface AIProviderConfig {
-  /** API key for the client */
-  apiKey: string;
-  /** Model to use */
-  model: string;
-  /** Temperature (0-1) for creativity control */
-  temperature?: number;
-  /** Maximum tokens to generate */
-  maxTokens?: number;
-  /** Request timeout in milliseconds */
-  timeout?: number;
-  /** Enable streaming responses */
-  enableStreaming?: boolean;
-  /** Additional client-specific options */
-  [key: string]: unknown;
-}
+} from './ai.types';
 
 /**
  * Base error class for AI client errors
@@ -90,22 +54,6 @@ export class InvalidResponseError extends AIProviderError {
     super(message, provider, 'INVALID_RESPONSE');
     this.name = 'InvalidResponseError';
     Object.setPrototypeOf(this, InvalidResponseError.prototype);
-  }
-}
-
-/**
- * Cost limit exceeded error
- */
-export class CostLimitExceededError extends AIProviderError {
-  constructor(
-    message: string,
-    provider: string,
-    public readonly estimatedCost?: number,
-    public readonly limit?: number
-  ) {
-    super(message, provider, 'COST_LIMIT_EXCEEDED');
-    this.name = 'CostLimitExceededError';
-    Object.setPrototypeOf(this, CostLimitExceededError.prototype);
   }
 }
 

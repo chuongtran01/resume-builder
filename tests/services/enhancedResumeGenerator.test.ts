@@ -3,6 +3,7 @@
  */
 
 import * as fs from 'fs-extra';
+import * as os from 'os';
 import * as path from 'path';
 import {
   generateEnhancedResumeOutput,
@@ -302,11 +303,22 @@ describe('enhancedResumeGenerator', () => {
     });
 
     it('should use default options when not provided', async () => {
-      const filePath = await generateAndWriteEnhancedResume(sampleEnhancementResult);
+      // Defaults resolve './output' against the cwd, so run from a temp dir
+      // to avoid writing into the repository.
+      const originalCwd = process.cwd();
+      const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'enhanced-resume-test-'));
+      process.chdir(tempDir);
 
-      // Should use default output directory
-      expect(filePath).toContain('output');
-      expect(filePath).toContain('enhancedResume.json');
+      try {
+        const filePath = await generateAndWriteEnhancedResume(sampleEnhancementResult);
+
+        // Should use default output directory
+        expect(filePath).toContain('output');
+        expect(filePath).toContain('enhancedResume.json');
+      } finally {
+        process.chdir(originalCwd);
+        await fs.remove(tempDir);
+      }
     });
 
     it('should return the correct file path', async () => {

@@ -85,6 +85,7 @@ class Logger {
   debug(message: string, ...args: unknown[]): void {
     if (this.shouldLog(LogLevel.DEBUG) && this.config.verbose) {
       const formatted = this.formatMessage(`[DEBUG] ${message}`, chalk.gray);
+      // eslint-disable-next-line no-console
       console.log(formatted, ...args);
     }
   }
@@ -95,6 +96,7 @@ class Logger {
   info(message: string, ...args: unknown[]): void {
     if (this.shouldLog(LogLevel.INFO)) {
       const formatted = this.formatMessage(message, chalk.blue);
+      // eslint-disable-next-line no-console
       console.log(formatted, ...args);
     }
   }
@@ -125,6 +127,7 @@ class Logger {
   success(message: string, ...args: unknown[]): void {
     if (this.shouldLog(LogLevel.INFO)) {
       const formatted = this.formatMessage(message, chalk.green);
+      // eslint-disable-next-line no-console
       console.log(formatted, ...args);
     }
   }

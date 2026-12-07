@@ -2,13 +2,21 @@
  * Unit tests for the AI SDK resume generator adapter.
  */
 
-import { createAISdkResumeClient } from '../../../src/services/ai/aiSdkResumeGenerator';
-import type { AIRequest, ReviewRequest } from '../../../src/services/ai/enhancement.types';
+import { createAISdkResumeClient, toProviderError } from '../../../src/services/ai/aiSdkResumeGenerator';
+import {
+  AIProviderError,
+  InvalidResponseError,
+  NetworkError,
+  RateLimitError,
+  TimeoutError,
+} from '../../../src/services/ai/provider.types';
+import type { AIRequest, ReviewRequest } from '../../../src/services/ai/ai.types';
 import type { Resume } from '../../../src/types/resume.types';
 import type { ParsedJobDescription } from '../../../src/utils/jobParser';
-import { generateText } from 'ai';
+import { generateText, APICallError, RetryError } from 'ai';
 
 jest.mock('ai', () => ({
+  ...jest.requireActual<typeof import('ai')>('ai'),
   generateText: jest.fn(),
   Output: {
     object: jest.fn((spec) => ({
@@ -206,5 +214,94 @@ describe('createAISdkResumeClient', () => {
       'Review result is required for modifyResume'
     );
     expect(mockGenerateText).not.toHaveBeenCalled();
+  });
+
+  describe('timeout, retries and error mapping', () => {
+    const reviewRequest: ReviewRequest = { resume, jobInfo };
+
+    it('passes retries and an abort signal to the AI SDK', async () => {
+      mockGenerateText.mockResolvedValueOnce({
+        output: { reviewResult: { strengths: [], weaknesses: [], opportunities: [] } },
+        totalUsage: { totalTokens: 1 },
+      } as unknown as Awaited<ReturnType<typeof generateText>>);
+
+      const generator = createAISdkResumeClient({
+        model: 'google/gemini-3-flash',
+        timeout: 5000,
+        maxRetries: 4,
+      });
+      await generator.reviewResume(reviewRequest);
+
+      const call = mockGenerateText.mock.calls[0]?.[0];
+      expect(call?.maxRetries).toBe(4);
+      expect(call?.abortSignal).toBeInstanceOf(AbortSignal);
+    });
+
+    it('does not set an abort signal when no timeout is configured', async () => {
+      mockGenerateText.mockResolvedValueOnce({
+        output: { reviewResult: { strengths: [], weaknesses: [], opportunities: [] } },
+        totalUsage: { totalTokens: 1 },
+      } as unknown as Awaited<ReturnType<typeof generateText>>);
+
+      const generator = createAISdkResumeClient({ model: 'google/gemini-3-flash' });
+      await generator.reviewResume(reviewRequest);
+
+      expect(mockGenerateText.mock.calls[0]?.[0].abortSignal).toBeUndefined();
+    });
+
+    it('maps SDK failures to provider errors from reviewResume', async () => {
+      mockGenerateText.mockRejectedValueOnce(
+        Object.assign(new Error('The operation timed out'), { name: 'TimeoutError' })
+      );
+
+      const generator = createAISdkResumeClient({ model: 'google/gemini-3-flash', timeout: 10 });
+      await expect(generator.reviewResume(reviewRequest)).rejects.toBeInstanceOf(TimeoutError);
+    });
+
+    const apiError = (statusCode?: number, headers?: Record<string, string>): APICallError =>
+      new APICallError({
+        message: 'failed',
+        url: 'https://example.com',
+        requestBodyValues: {},
+        statusCode,
+        responseHeaders: headers,
+      });
+
+    it('maps 429 to RateLimitError with retry-after', () => {
+      const error = toProviderError(apiError(429, { 'retry-after': '12' }));
+      expect(error).toBeInstanceOf(RateLimitError);
+      expect((error as RateLimitError).retryAfter).toBe(12);
+    });
+
+    it('maps API errors without a status code to NetworkError', () => {
+      expect(toProviderError(apiError())).toBeInstanceOf(NetworkError);
+    });
+
+    it('maps other API errors to AIProviderError with the status code', () => {
+      const error = toProviderError(apiError(500));
+      expect(error).toBeInstanceOf(AIProviderError);
+      expect(error.code).toBe('500');
+    });
+
+    it('unwraps RetryError to the last underlying error', () => {
+      const retryError = new RetryError({
+        message: 'Failed after 3 attempts',
+        reason: 'maxRetriesExceeded',
+        errors: [apiError(429), apiError(429)],
+      });
+      expect(toProviderError(retryError)).toBeInstanceOf(RateLimitError);
+    });
+
+    it('maps connection failures by message and passes provider errors through', () => {
+      expect(toProviderError(new Error('connect ECONNREFUSED 127.0.0.1'))).toBeInstanceOf(NetworkError);
+
+      const existing = new InvalidResponseError('bad', 'gemini');
+      expect(toProviderError(existing)).toBe(existing);
+    });
+
+    it('falls back to a generic provider error', () => {
+      expect(toProviderError(new Error('boom')).message).toBe('boom');
+      expect(toProviderError('weird').message).toBe('Unknown error occurred');
+    });
   });
 });

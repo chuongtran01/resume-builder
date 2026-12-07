@@ -8,7 +8,7 @@ import type {
   AIResponse,
   ReviewResponse,
   ReviewResult,
-} from '@services/ai/enhancement.types';
+} from '@services/ai/ai.types';
 import { buildEnhancementResult } from '@services/ai/enhancementResultBuilder';
 import type { ParsedJobDescription } from '@utils/jobParser';
 

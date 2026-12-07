@@ -13,7 +13,7 @@ import type {
   AIResponse,
   ReviewResult,
   ResumeAIClient,
-} from '../../src/services/ai/enhancement.types';
+} from '../../src/services/ai/ai.types';
 import type { ParsedJobDescription } from '../../src/utils/jobParser';
 import type { EnhancementOptions } from '../../src/types/enhancement.types';
 

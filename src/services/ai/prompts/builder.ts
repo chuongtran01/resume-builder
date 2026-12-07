@@ -12,7 +12,7 @@ import type {
 } from './types';
 import type { Resume } from '@resume-types/resume.types';
 import type { ParsedJobDescription } from '@utils/jobParser';
-import type { ReviewResult } from '@services/ai/enhancement.types';
+import type { ReviewResult } from '@services/ai/ai.types';
 import { loadPromptTemplateText, renderPromptTemplate } from './templateLoader';
 import { logger } from '@utils/logger';
 import * as crypto from 'crypto';
@@ -183,11 +183,11 @@ export function buildReviewPromptMessages(
   let enhancedOptions: EnhancedPromptBuilderOptions = {};
 
   if ('resume' in contextOrResume && 'jobInfo' in contextOrResume) {
-    context = contextOrResume as PromptContext;
+    context = contextOrResume;
     enhancedOptions = (optionsOrJobInfo as PromptBuilderOptions) || {};
   } else {
     context = {
-      resume: contextOrResume as Resume,
+      resume: contextOrResume,
       jobInfo: optionsOrJobInfo as ParsedJobDescription,
       options: (options as Record<string, unknown>) || {},
     };
@@ -281,11 +281,11 @@ export function buildModifyPromptMessages(
   let enhancedOptions: EnhancedPromptBuilderOptions = {};
 
   if ('resume' in contextOrResume && 'jobInfo' in contextOrResume) {
-    context = contextOrResume as PromptContext;
+    context = contextOrResume;
     enhancedOptions = (optionsOrJobInfo as PromptBuilderOptions) || {};
   } else {
     context = {
-      resume: contextOrResume as Resume,
+      resume: contextOrResume,
       jobInfo: optionsOrJobInfo as ParsedJobDescription,
       reviewResult: reviewResultOrOptions as ReviewResult,
       options: (options as Record<string, unknown>) || {},

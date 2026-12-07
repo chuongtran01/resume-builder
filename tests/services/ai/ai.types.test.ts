@@ -10,19 +10,23 @@ import type {
   ReviewRequest,
   ReviewResponse,
   ReviewResult,
-} from '../../../src/services/ai/enhancement.types';
+} from '../../../src/services/ai/ai.types';
 
 describe('AI Enhancement Types', () => {
   const sampleResume = {
     personalInfo: {
       name: 'John Doe',
       email: 'john@example.com',
+      phone: '123-456-7890',
+      location: 'Austin, TX',
     },
     experience: [
       {
         company: 'Acme',
         role: 'Engineer',
         startDate: '2020-01',
+        endDate: 'Present',
+        location: 'Remote',
         bulletPoints: ['Built web applications'],
       },
     ],
@@ -65,7 +69,7 @@ describe('AI Enhancement Types', () => {
     const reviewRequest: ReviewRequest = {
       resume: sampleResume,
       jobInfo: sampleJobInfo,
-      options: { focusAreas: ['experience'] },
+      options: { focusAreas: ['bulletPoints'] },
     };
 
     const reviewResponse: ReviewResponse = {

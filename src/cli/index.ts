@@ -19,6 +19,28 @@ program
 
 // Configure logger verbose mode (will be set per command)
 
+interface GenerateOptions {
+  input?: string;
+  output?: string;
+  format: string;
+  validate: boolean;
+  verbose: boolean;
+}
+
+interface ValidateOptions {
+  input?: string;
+  verbose: boolean;
+}
+
+interface EnhanceOptions {
+  input?: string;
+  job?: string;
+  output: string;
+  format: string;
+  aiTemperature?: number;
+  verbose: boolean;
+}
+
 // Generate resume command (will be implemented in Task 8.2)
 program
   .command('generate')
@@ -29,7 +51,7 @@ program
   .option('-f, --format <format>', 'Output format (pdf, html)', 'pdf')
   .option('--validate', 'Run ATS validation', false)
   .option('-v, --verbose', 'Enable verbose logging', false)
-  .action(async (options) => {
+  .action(async (options: GenerateOptions) => {
     try {
       // Set verbose mode if requested
       if (options.verbose) {
@@ -46,7 +68,7 @@ program
       if (!options.input) {
         logger.error('❌ Error: --input is required');
         logger.info('💡 Tip: Use --input <path> to specify the resume JSON file');
-        logger.info('   Example: --input examples/resume.json');
+        logger.info('   Example: --input examples/mock-resume.json');
         program.help();
         process.exit(1);
       }
@@ -235,7 +257,7 @@ program
   .description('Validate a resume JSON file for ATS compliance')
   .option('-i, --input <path>', 'Path to resume.json file (required)')
   .option('-v, --verbose', 'Enable verbose logging', false)
-  .action(async (options) => {
+  .action(async (options: ValidateOptions) => {
     try {
       // Set verbose mode if requested
       if (options.verbose) {
@@ -245,7 +267,7 @@ program
       if (!options.input) {
         logger.error('❌ Error: --input is required');
         logger.info('💡 Tip: Use --input <path> to specify the resume JSON file');
-        logger.info('   Example: --input examples/resume.json');
+        logger.info('   Example: --input examples/mock-resume.json');
         program.help();
         process.exit(1);
       }
@@ -367,7 +389,7 @@ program
   .option('-f, --format <format>', 'Output format (pdf, html)', 'pdf')
   .option('--ai-temperature <temp>', 'AI temperature 0-1 (default: 0.7)', parseFloat)
   .option('-v, --verbose', 'Enable verbose logging', false)
-  .action(async (options) => {
+  .action(async (options: EnhanceOptions) => {
     try {
       // Set verbose mode if requested
       if (options.verbose) {
@@ -381,7 +403,7 @@ program
       if (!options.input) {
         logger.error('❌ Error: --input is required');
         logger.info('💡 Tip: Use --input <path> to specify the resume JSON file');
-        logger.info('   Example: --input examples/resume.json');
+        logger.info('   Example: --input examples/mock-resume.json');
         program.help();
         process.exit(1);
       }
@@ -389,7 +411,7 @@ program
       if (!options.job) {
         logger.error('❌ Error: --job is required');
         logger.info('💡 Tip: Use --job <path> to specify the job description file');
-        logger.info('   Example: --job examples/jobDescription.txt');
+        logger.info('   Example: --job examples/mock-job-description.txt');
         program.help();
         process.exit(1);
       }
@@ -489,12 +511,18 @@ program
         process.exit(1);
       }
 
-      const { createGeminiResumeClient } = await import('@services/ai/gemini');
+      const { createGeminiModel } = await import('@services/ai/config');
+      const { createAISdkResumeClient } = await import('@services/ai/aiSdkResumeGenerator');
       const finalConfig = {
         ...geminiConfig,
         temperature: options.aiTemperature ?? geminiConfig.temperature ?? 0.7,
       };
-      const geminiClient = createGeminiResumeClient(finalConfig);
+      const aiClient = createAISdkResumeClient({
+        model: createGeminiModel(finalConfig),
+        temperature: finalConfig.temperature,
+        timeout: finalConfig.timeout ?? 30000,
+        maxRetries: finalConfig.maxRetries ?? 2,
+      });
 
       logger.success('   ✅ Gemini client initialized');
       logger.info(`   📊 Model: ${finalConfig.model} (.env)`);
@@ -504,14 +532,13 @@ program
       logger.info('\n🤖 Step 4: Enhancing resume with AI...');
       const { enhanceResume } = await import('@services/aiResumeEnhancementService');
 
-      const geminiInfo = geminiClient.getProviderInfo();
-      logger.info(`   Using: ${geminiInfo.displayName} (${geminiInfo.name})`);
+      logger.info('   Using: Google Gemini');
       logger.info(`   Model: ${finalConfig.model} (.env)`);
 
       const enhancementResult = await enhanceResume({
         resume,
         jobDescription,
-        aiClient: geminiClient,
+        aiClient,
       });
       logger.success('   ✅ Resume enhanced successfully');
       logger.info(`   📊 ATS Score: ${enhancementResult.atsScore.before} → ${enhancementResult.atsScore.after} (+${enhancementResult.atsScore.improvement})`);
@@ -571,7 +598,7 @@ program
         ? options.aiTemperature
         : (finalConfig.temperature ?? 0.7);
 
-      logger.info(`\n🤖 Gemini Client: ${geminiInfo.displayName}`);
+      logger.info(`\n🤖 Gemini Client: Google Gemini`);
       logger.info(`   Model: ${finalConfig.model} (.env)`);
       logger.info(`   Temperature: ${actualTemperature}${options.aiTemperature === undefined ? ' (default)' : ''}`);
 

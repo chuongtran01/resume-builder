@@ -11,7 +11,7 @@ import type {
 } from '@resume-types/enhancement.types';
 import type { Resume } from '@resume-types/resume.types';
 import type { ParsedJobDescription } from '@utils/jobParser';
-import type { AIResponse } from './enhancement.types';
+import type { AIResponse } from './ai.types';
 import { validateAtsCompliance } from '@services/atsValidator';
 import { logger } from '@utils/logger';
 

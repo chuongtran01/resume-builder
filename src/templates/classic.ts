@@ -43,13 +43,13 @@ export const classicTemplate: ResumeTemplate = {
     ${renderHeader(resume)}
     ${resume.summary ? renderSummary(resume.summary) : ''}
     ${renderExperience(resume.experience)}
-    ${resume.education ? renderEducation(resume.education) : ''}
     ${resume.skills ? renderSkills(resume.skills) : ''}
     ${resume.certifications ? renderCertifications(resume.certifications) : ''}
     ${resume.projects ? renderProjects(resume.projects) : ''}
     ${resume.languages ? renderLanguages(resume.languages) : ''}
     ${resume.awards ? renderAwards(resume.awards) : ''}
     ${resume.courses ? renderCourses(resume.courses) : ''}
+    ${resume.education ? renderEducation(resume.education) : ''}
   </div>
 </body>
 </html>`;

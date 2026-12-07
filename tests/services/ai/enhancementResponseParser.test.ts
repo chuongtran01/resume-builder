@@ -9,7 +9,7 @@ import {
 import type {
   AIResponse,
   ReviewResponse,
-} from '../../../src/services/ai/enhancement.types';
+} from '../../../src/services/ai/ai.types';
 import type { Resume } from '../../../src/types/resume.types';
 import type { ParsedJobDescription } from '../../../src/utils/jobParser';
 
@@ -19,6 +19,7 @@ jest.mock('../../../src/services/atsValidator', () => ({
 
 describe('enhancementResponseParser', () => {
   const resume: Resume = {
+    summary: 'Software engineer',
     personalInfo: {
       name: 'Jane Doe',
       email: 'jane@example.com',

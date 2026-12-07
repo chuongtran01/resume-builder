@@ -7,7 +7,7 @@
  * Prevents fabrication of completely unrelated content.
  */
 
-import type { Resume, Skills } from '@resume-types/resume.types';
+import type { Resume } from '@resume-types/resume.types';
 import { logger } from '@utils/logger';
 
 /**
@@ -214,7 +214,7 @@ function flattenSkills(skills: Resume['skills']): string[] {
   }
 
   if (typeof skills === 'object' && 'categories' in skills) {
-    const skillsObj = skills as Skills;
+    const skillsObj = skills;
     if (Array.isArray(skillsObj.categories)) {
       const allSkills: string[] = [];
       for (const category of skillsObj.categories) {

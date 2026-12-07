@@ -7,9 +7,13 @@ import * as path from 'path';
 import * as os from 'os';
 import {
   loadGeminiConfig,
+  createGeminiModel,
   validateAPIKey,
   type GeminiProviderConfig,
 } from '../../../src/services/ai/config';
+
+// Prevent loadGeminiConfig from reading the developer's real .env file
+jest.mock('dotenv', () => ({ config: jest.fn(() => ({ parsed: {} })) }));
 
 describe('Gemini Configuration Management', () => {
   let tempDir: string;
@@ -261,6 +265,18 @@ describe('Gemini Configuration Management', () => {
       expect(validateAPIKey('valid-api-key-12345')).toBe(true);
       expect(validateAPIKey('')).toBe(false);
       expect(validateAPIKey('short')).toBe(false);
+    });
+  });
+
+  describe('createGeminiModel', () => {
+    it('maps gemini-3.1-pro to the preview model id', () => {
+      const model = createGeminiModel({ apiKey: 'k', model: 'gemini-3.1-pro' });
+      expect((model as { modelId: string }).modelId).toBe('gemini-3.1-pro-preview');
+    });
+
+    it('uses gemini-3.5-flash as-is', () => {
+      const model = createGeminiModel({ apiKey: 'k', model: 'gemini-3.5-flash' });
+      expect((model as { modelId: string }).modelId).toBe('gemini-3.5-flash');
     });
   });
 });

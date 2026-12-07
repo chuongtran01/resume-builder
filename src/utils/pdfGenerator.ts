@@ -156,7 +156,16 @@ export async function calculatePageCount(
 
   // Calculate page count in browser context
   return await page.evaluate((usableHeightPx) => {
-    const doc = (globalThis as any).document;
+    // Minimal browser shapes: the project doesn't include the DOM lib.
+    interface BrowserElement {
+      scrollHeight: number;
+      offsetHeight: number;
+    }
+    interface BrowserDocument {
+      querySelector(selector: string): BrowserElement | null;
+      body: BrowserElement;
+    }
+    const doc = (globalThis as unknown as { document?: BrowserDocument }).document;
     if (!doc) {
       return {
         pageCount: 1,
@@ -229,8 +238,9 @@ export async function generatePdfFromHtml(
       new Promise((_, reject) =>
         setTimeout(() => reject(new Error('HTML loading timeout')), timeout)
       ),
-    ]).catch((error) => {
-      throw new PdfGenerationError(`Failed to load HTML content: ${error.message}`, error);
+    ]).catch((error: unknown) => {
+      const cause = error instanceof Error ? error : new Error(String(error));
+      throw new PdfGenerationError(`Failed to load HTML content: ${cause.message}`, cause);
     });
 
     // Generate PDF

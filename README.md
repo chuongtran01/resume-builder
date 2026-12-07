@@ -8,7 +8,6 @@ A modular, ATS-friendly resume generator that accepts structured JSON input and 
 - 🤖 **AI-Powered Resume Enhancement** - Tailor your resume to specific job descriptions
 - 🔗 Support for reusable resume sections via file references
 - 💻 CLI interface for command-line usage
-- 🌐 REST API for programmatic access
 - 🎨 ATS-safe classic resume template
 - ✅ Built-in ATS validation and compliance checking
 - 📊 Change tracking and detailed enhancement reports
@@ -32,8 +31,6 @@ cp .env.example .env
 # Edit .env and add your Gemini API key
 GEMINI_API_KEY=your-api-key-here
 ```
-
-See [GEMINI_SETUP.md](./GEMINI_SETUP.md) for detailed configuration options.
 
 ### CLI Usage
 
@@ -124,15 +121,15 @@ npm run dev -- enhanceResume \
 Minimal usage (all defaults):
 ```bash
 npm run dev -- enhanceResume \
-  --input examples/resume.json \
-  --job examples/job-description.txt
+  --input examples/mock-resume.json \
+  --job examples/mock-job-description.txt
 ```
 
 With custom temperature:
 ```bash
 npm run dev -- enhanceResume \
-  --input examples/resume.json \
-  --job examples/job-description.txt \
+  --input examples/mock-resume.json \
+  --job examples/mock-job-description.txt \
   --ai-temperature 0.8
 ```
 
@@ -144,56 +141,7 @@ This will:
 5. Generate enhanced JSON, PDF, and Markdown report
 6. Display ATS score improvement and change summary
 
-**Note:** Make sure you have set up your `.env` file with `GEMINI_API_KEY` before running enhancement commands. See [GEMINI_SETUP.md](./GEMINI_SETUP.md) for configuration details.
-
-### API Usage
-
-**Prerequisites:** Build the project first:
-```bash
-npm run build
-```
-
-Start the API server:
-```bash
-npm run api
-```
-
-The server will start on `http://localhost:3000` by default.
-
-For complete API documentation, see [API.md](./API.md).
-
-**Quick Examples:**
-
-Generate a resume via API:
-```bash
-curl -X POST http://localhost:3000/api/generateResume \
-  -H "Content-Type: application/json" \
-  -d @resume.json \
-  --output resume.pdf
-```
-
-Validate a resume:
-```bash
-curl -X POST http://localhost:3000/api/validate \
-  -H "Content-Type: application/json" \
-  -d @resume.json
-```
-
-Enhance a resume based on job description:
-```bash
-curl -X POST http://localhost:3000/api/enhanceResume \
-  -H "Content-Type: application/json" \
-  -d '{
-    "resume": { ... },
-    "jobDescription": "Full job description text...",
-    "options": {
-      "focusAreas": ["bulletPoints", "keywords"],
-      "tone": "professional"
-    }
-  }'
-```
-
-For complete API documentation, see [API.md](./API.md).
+**Note:** Make sure you have set up your `.env` file with `GEMINI_API_KEY` before running enhancement commands.
 
 ## Project Structure
 
@@ -204,25 +152,26 @@ resume-builder/
 │   ├── services/          # Core business logic
 │   ├── types/             # TypeScript type definitions
 │   ├── utils/             # Utility functions
-│   ├── cli/               # CLI interface
-│   └── api/               # REST API server
-├── resume-sections/       # Reusable resume sections (JSON)
-├── examples/              # Example files
+│   └── cli/               # CLI interface
+├── examples/              # Example resume, job description, and sample output
+│   ├── resume-sections/   # Reusable resume sections (JSON)
+│   └── output/            # Sample enhanced output
 └── tests/                 # Test files
 ```
 
 ## Resume JSON Schema
 
-See [API.md](./API.md#resume-json-schema) for detailed schema documentation.
+See `src/types/resume.types.ts` for the full schema and `examples/mock-resume.json` for a working example.
 
 ## AI Enhancement Examples
 
-Example AI-enhanced resumes are available in the `enhanced-examples/` directory:
+Example AI-enhanced resumes are available in the `examples/` directory:
 
 - `mock-resume.json` - Original resume
-- `mock-resume-enhanced.json` - Enhanced resume with change tracking
-- `mock-resume-enhanced.pdf` - Enhanced resume PDF
-- `mock-resume-enhanced.md` - Detailed markdown report of all changes
+- `mock-job-description.txt` - Job description used for enhancement
+- `output/mock-resume-enhanced.json` - Enhanced resume with change tracking
+- `output/mock-resume-enhanced.pdf` - Enhanced resume PDF
+- `output/mock-resume-enhanced.md` - Detailed markdown report of all changes
 
 These examples demonstrate:
 - Natural keyword integration
@@ -235,9 +184,9 @@ To generate your own enhanced examples:
 
 ```bash
 npm run dev -- enhanceResume \
-  --input enhanced-examples/mock-resume.json \
-  --job enhanced-examples/mock-job-description.txt \
-  --output enhanced-examples
+  --input examples/mock-resume.json \
+  --job examples/mock-job-description.txt \
+  --output examples/output
 ```
 
 ## Development
@@ -251,9 +200,6 @@ npm run dev -- <command> [options]
 
 # Run CLI in production mode (after building)
 npm run cli -- <command> [options]
-
-# Start API server
-npm run api
 
 # Run tests
 npm test
@@ -276,7 +222,6 @@ npm run format
 **Error: "Gemini API key not configured"**
 - Make sure you have created a `.env` file in the project root
 - Add `GEMINI_API_KEY=your-api-key-here` to the `.env` file
-- See [GEMINI_SETUP.md](./GEMINI_SETUP.md) for detailed configuration instructions
 
 **Error: "Rate limit exceeded"**
 - The Gemini API has rate limits. Wait a few minutes and try again
@@ -309,7 +254,7 @@ npm run format
 - Check that you have write permissions for the output directory
 - Try generating HTML first to isolate PDF-specific issues
 
-For more help, see [GEMINI_SETUP.md](./GEMINI_SETUP.md) or check the project issues on GitHub.
+For more help, check the project issues on GitHub.
 
 ## License
 
