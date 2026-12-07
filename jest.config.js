@@ -17,7 +17,6 @@ module.exports = {
             '@resume-types/*': ['./src/types/*'],
             '@utils/*': ['./src/utils/*'],
             '@cli/*': ['./src/cli/*'],
-            '@api/*': ['./src/api/*'],
           },
         },
       },
@@ -39,6 +38,5 @@ module.exports = {
     '^@resume-types/(.*)$': '<rootDir>/src/types/$1',
     '^@utils/(.*)$': '<rootDir>/src/utils/$1',
     '^@cli/(.*)$': '<rootDir>/src/cli/$1',
-    '^@api/(.*)$': '<rootDir>/src/api/$1',
   },
 };

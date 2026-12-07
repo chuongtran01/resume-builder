@@ -56,9 +56,6 @@
       "@cli/*": [
         "./src/cli/*"
       ],
-      "@api/*": [
-        "./src/api/*"
-      ]
     }
   },
   "include": [

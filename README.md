@@ -8,7 +8,6 @@ A modular, ATS-friendly resume generator that accepts structured JSON input and 
 - 🤖 **AI-Powered Resume Enhancement** - Tailor your resume to specific job descriptions
 - 🔗 Support for reusable resume sections via file references
 - 💻 CLI interface for command-line usage
-- 🌐 REST API for programmatic access
 - 🎨 ATS-safe classic resume template
 - ✅ Built-in ATS validation and compliance checking
 - 📊 Change tracking and detailed enhancement reports
@@ -144,55 +143,6 @@ This will:
 
 **Note:** Make sure you have set up your `.env` file with `GEMINI_API_KEY` before running enhancement commands.
 
-### API Usage
-
-**Prerequisites:** Build the project first:
-```bash
-npm run build
-```
-
-Start the API server:
-```bash
-npm run api
-```
-
-The server will start on `http://localhost:3000` by default.
-
-For complete API documentation, see [API.md](./API.md).
-
-**Quick Examples:**
-
-Generate a resume via API:
-```bash
-curl -X POST http://localhost:3000/api/generateResume \
-  -H "Content-Type: application/json" \
-  -d @resume.json \
-  --output resume.pdf
-```
-
-Validate a resume:
-```bash
-curl -X POST http://localhost:3000/api/validate \
-  -H "Content-Type: application/json" \
-  -d @resume.json
-```
-
-Enhance a resume based on job description:
-```bash
-curl -X POST http://localhost:3000/api/enhanceResume \
-  -H "Content-Type: application/json" \
-  -d '{
-    "resume": { ... },
-    "jobDescription": "Full job description text...",
-    "options": {
-      "focusAreas": ["bulletPoints", "keywords"],
-      "tone": "professional"
-    }
-  }'
-```
-
-For complete API documentation, see [API.md](./API.md).
-
 ## Project Structure
 
 ```
@@ -202,8 +152,7 @@ resume-builder/
 │   ├── services/          # Core business logic
 │   ├── types/             # TypeScript type definitions
 │   ├── utils/             # Utility functions
-│   ├── cli/               # CLI interface
-│   └── api/               # REST API server
+│   └── cli/               # CLI interface
 ├── examples/              # Example resume, job description, and sample output
 │   ├── resume-sections/   # Reusable resume sections (JSON)
 │   └── output/            # Sample enhanced output
@@ -212,7 +161,7 @@ resume-builder/
 
 ## Resume JSON Schema
 
-See [API.md](./API.md#resume-json-schema) for detailed schema documentation.
+See `src/types/resume.types.ts` for the full schema and `examples/mock-resume.json` for a working example.
 
 ## AI Enhancement Examples
 
@@ -251,9 +200,6 @@ npm run dev -- <command> [options]
 
 # Run CLI in production mode (after building)
 npm run cli -- <command> [options]
-
-# Start API server
-npm run api
 
 # Run tests
 npm test
