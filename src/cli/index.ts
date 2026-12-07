@@ -511,12 +511,18 @@ program
         process.exit(1);
       }
 
-      const { createGeminiResumeClient } = await import('@services/ai/gemini');
+      const { createGeminiModel } = await import('@services/ai/config');
+      const { createAISdkResumeClient } = await import('@services/ai/aiSdkResumeGenerator');
       const finalConfig = {
         ...geminiConfig,
         temperature: options.aiTemperature ?? geminiConfig.temperature ?? 0.7,
       };
-      const geminiClient = createGeminiResumeClient(finalConfig);
+      const aiClient = createAISdkResumeClient({
+        model: createGeminiModel(finalConfig),
+        temperature: finalConfig.temperature,
+        timeout: finalConfig.timeout ?? 30000,
+        maxRetries: finalConfig.maxRetries ?? 2,
+      });
 
       logger.success('   ✅ Gemini client initialized');
       logger.info(`   📊 Model: ${finalConfig.model} (.env)`);
@@ -526,14 +532,13 @@ program
       logger.info('\n🤖 Step 4: Enhancing resume with AI...');
       const { enhanceResume } = await import('@services/aiResumeEnhancementService');
 
-      const geminiInfo = geminiClient.getProviderInfo();
-      logger.info(`   Using: ${geminiInfo.displayName} (${geminiInfo.name})`);
+      logger.info('   Using: Google Gemini');
       logger.info(`   Model: ${finalConfig.model} (.env)`);
 
       const enhancementResult = await enhanceResume({
         resume,
         jobDescription,
-        aiClient: geminiClient,
+        aiClient,
       });
       logger.success('   ✅ Resume enhanced successfully');
       logger.info(`   📊 ATS Score: ${enhancementResult.atsScore.before} → ${enhancementResult.atsScore.after} (+${enhancementResult.atsScore.improvement})`);
@@ -593,7 +598,7 @@ program
         ? options.aiTemperature
         : (finalConfig.temperature ?? 0.7);
 
-      logger.info(`\n🤖 Gemini Client: ${geminiInfo.displayName}`);
+      logger.info(`\n🤖 Gemini Client: Google Gemini`);
       logger.info(`   Model: ${finalConfig.model} (.env)`);
       logger.info(`   Temperature: ${actualTemperature}${options.aiTemperature === undefined ? ' (default)' : ''}`);
 

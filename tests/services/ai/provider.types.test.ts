@@ -6,11 +6,8 @@ import {
   AIProviderError,
   RateLimitError,
   InvalidResponseError,
-  CostLimitExceededError,
   NetworkError,
   TimeoutError,
-  type ProviderInfo,
-  type AIProviderConfig,
   type ReviewResult,
   type PrioritizedAction,
   type AIRequest,
@@ -72,23 +69,6 @@ describe('AI Provider Types', () => {
       });
     });
 
-    describe('CostLimitExceededError', () => {
-      it('should create cost limit error with cost and limit', () => {
-        const error = new CostLimitExceededError(
-          'Cost limit exceeded',
-          'gemini',
-          100.5,
-          50.0
-        );
-        expect(error).toBeInstanceOf(AIProviderError);
-        expect(error).toBeInstanceOf(CostLimitExceededError);
-        expect(error.estimatedCost).toBe(100.5);
-        expect(error.limit).toBe(50.0);
-        expect(error.code).toBe('COST_LIMIT_EXCEEDED');
-        expect(error.name).toBe('CostLimitExceededError');
-      });
-    });
-
     describe('NetworkError', () => {
       it('should create network error with original error', () => {
         const originalError = new Error('Connection failed');
@@ -114,71 +94,6 @@ describe('AI Provider Types', () => {
   });
 
   describe('Type Definitions', () => {
-    describe('ProviderInfo', () => {
-      it('should have correct structure', () => {
-        const info: ProviderInfo = {
-          name: 'gemini',
-          displayName: 'Google Gemini',
-          supportedModels: ['gemini-pro', 'gemini-1.5-pro'],
-          defaultModel: 'gemini-pro',
-          version: '1.0.0',
-        };
-
-        expect(info.name).toBe('gemini');
-        expect(info.supportedModels).toHaveLength(2);
-        expect(info.version).toBe('1.0.0');
-      });
-
-      it('should work without optional version', () => {
-        const info: ProviderInfo = {
-          name: 'gemini',
-          displayName: 'Google Gemini',
-          supportedModels: ['gemini-pro'],
-          defaultModel: 'gemini-pro',
-        };
-
-        expect(info.version).toBeUndefined();
-      });
-    });
-
-    describe('AIProviderConfig', () => {
-      it('should have required fields', () => {
-        const config: AIProviderConfig = {
-          apiKey: 'test-key',
-          model: 'gemini-pro',
-        };
-
-        expect(config.apiKey).toBe('test-key');
-        expect(config.model).toBe('gemini-pro');
-      });
-
-      it('should support optional fields', () => {
-        const config: AIProviderConfig = {
-          apiKey: 'test-key',
-          model: 'gemini-pro',
-          temperature: 0.7,
-          maxTokens: 2000,
-          timeout: 30000,
-          enableStreaming: false,
-        };
-
-        expect(config.temperature).toBe(0.7);
-        expect(config.maxTokens).toBe(2000);
-        expect(config.timeout).toBe(30000);
-        expect(config.enableStreaming).toBe(false);
-      });
-
-      it('should support additional provider-specific options', () => {
-        const config: AIProviderConfig = {
-          apiKey: 'test-key',
-          model: 'gemini-pro',
-          customOption: 'value',
-        };
-
-        expect((config as Record<string, unknown>).customOption).toBe('value');
-      });
-    });
-
     describe('ReviewResult', () => {
       it('should have correct structure', () => {
         const action: PrioritizedAction = {

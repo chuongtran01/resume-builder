@@ -2,7 +2,13 @@
  * AI SDK-backed resume review and modification adapter.
  */
 
-import { generateText as aiGenerateText, Output } from 'ai';
+import {
+  generateText as aiGenerateText,
+  Output,
+  APICallError,
+  NoObjectGeneratedError,
+  RetryError,
+} from 'ai';
 import type { LanguageModel, LanguageModelUsage } from 'ai';
 import { z } from 'zod';
 import type {
@@ -13,8 +19,16 @@ import type {
   ReviewResponse,
 } from './ai.types';
 import { buildReviewPromptMessages, buildModifyPromptMessages } from '@services/ai/prompts';
-import { InvalidResponseError } from './provider.types';
+import {
+  AIProviderError,
+  InvalidResponseError,
+  NetworkError,
+  RateLimitError,
+  TimeoutError,
+} from './provider.types';
 import { validateResume } from '@utils/resumeParser';
+
+const PROVIDER_NAME = 'gemini';
 
 type GenerateText = typeof aiGenerateText;
 
@@ -22,7 +36,10 @@ export interface AISdkResumeGeneratorConfig {
   model: LanguageModel;
   temperature?: number;
   maxTokens?: number;
+  /** Retries after the first attempt, handled by the AI SDK with backoff */
   maxRetries?: number;
+  /** Per-call timeout in milliseconds; aborts the underlying request */
+  timeout?: number;
   generateText?: GenerateText;
 }
 
@@ -89,6 +106,9 @@ const modifyResponseSchema = z.object({
 export function createAISdkResumeClient(config: AISdkResumeGeneratorConfig): AISdkResumeClient {
   const generateText = config.generateText || aiGenerateText;
 
+  const abortSignal = (): AbortSignal | undefined =>
+    config.timeout ? AbortSignal.timeout(config.timeout) : undefined;
+
   async function reviewResume(request: ReviewRequest): Promise<ReviewResponse> {
     const promptMessages = buildReviewPromptMessages({
       resume: request.resume,
@@ -108,6 +128,9 @@ export function createAISdkResumeClient(config: AISdkResumeGeneratorConfig): AIS
       temperature: config.temperature,
       maxOutputTokens: config.maxTokens,
       maxRetries: config.maxRetries,
+      abortSignal: abortSignal(),
+    }).catch((error: unknown) => {
+      throw toProviderError(error, config.timeout);
     });
 
     return {
@@ -121,7 +144,7 @@ export function createAISdkResumeClient(config: AISdkResumeGeneratorConfig): AIS
     if (!request.reviewResult) {
       throw new InvalidResponseError(
         'Review result is required for modifyResume',
-        'ai-sdk'
+        PROVIDER_NAME
       );
     }
 
@@ -145,6 +168,9 @@ export function createAISdkResumeClient(config: AISdkResumeGeneratorConfig): AIS
       temperature: config.temperature,
       maxOutputTokens: config.maxTokens,
       maxRetries: config.maxRetries,
+      abortSignal: abortSignal(),
+    }).catch((error: unknown) => {
+      throw toProviderError(error, config.timeout);
     });
 
     const object = result.output;
@@ -153,7 +179,7 @@ export function createAISdkResumeClient(config: AISdkResumeGeneratorConfig): AIS
     if (validationErrors.length > 0) {
       throw new InvalidResponseError(
         'AI SDK modify response did not include a complete enhanced resume',
-        'ai-sdk',
+        PROVIDER_NAME,
         { errors: validationErrors, response: object }
       );
     }
@@ -188,4 +214,50 @@ function sumTokens(input?: number, output?: number): number | undefined {
   }
 
   return (input || 0) + (output || 0);
+}
+
+/**
+ * Map AI SDK / network errors to the provider errors the CLI knows how to explain.
+ */
+export function toProviderError(error: unknown, timeout?: number): AIProviderError {
+  if (error instanceof AIProviderError) {
+    return error;
+  }
+
+  // After exhausting retries the SDK wraps the last failure in a RetryError.
+  if (RetryError.isInstance(error)) {
+    return toProviderError(error.lastError, timeout);
+  }
+
+  if (NoObjectGeneratedError.isInstance(error)) {
+    return new InvalidResponseError(error.message, PROVIDER_NAME, error.text);
+  }
+
+  if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
+    return new TimeoutError('Request timeout', PROVIDER_NAME, timeout);
+  }
+
+  if (APICallError.isInstance(error)) {
+    if (error.statusCode === 429) {
+      const retryAfter = Number(error.responseHeaders?.['retry-after']);
+      return new RateLimitError(
+        'Rate limit exceeded',
+        PROVIDER_NAME,
+        Number.isFinite(retryAfter) ? retryAfter : undefined
+      );
+    }
+    if (error.statusCode === undefined) {
+      return new NetworkError('Network error', PROVIDER_NAME, error);
+    }
+    return new AIProviderError(error.message, PROVIDER_NAME, String(error.statusCode));
+  }
+
+  if (error instanceof Error) {
+    if (/ECONNREFUSED|ENOTFOUND|ECONNRESET|fetch failed/i.test(error.message)) {
+      return new NetworkError('Network error', PROVIDER_NAME, error);
+    }
+    return new AIProviderError(error.message, PROVIDER_NAME);
+  }
+
+  return new AIProviderError('Unknown error occurred', PROVIDER_NAME);
 }

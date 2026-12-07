@@ -7,6 +7,8 @@
 import * as fs from 'fs-extra';
 import * as path from 'path';
 import { config as loadDotenv } from 'dotenv';
+import { createGoogleGenerativeAI } from '@ai-sdk/google';
+import type { LanguageModel } from 'ai';
 import { logger } from '@utils/logger';
 
 const envResult = loadDotenv();
@@ -265,4 +267,13 @@ export function validateAPIKey(apiKey: string): boolean {
   }
 
   return apiKey.length > 10;
+}
+
+/**
+ * Create the AI SDK language model for a Gemini config.
+ */
+export function createGeminiModel(config: Pick<GeminiProviderConfig, 'apiKey' | 'model'>): LanguageModel {
+  const google = createGoogleGenerativeAI({ apiKey: config.apiKey });
+  // 'gemini-3.1-pro' is exposed by Google as a preview model id
+  return google(config.model === 'gemini-3.1-pro' ? 'gemini-3.1-pro-preview' : config.model);
 }
