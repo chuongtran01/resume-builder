@@ -57,3 +57,8 @@ Thumbs.db
 
 # Resume files
 resumes/
+
+# Compiled test artifacts
+tests/**/*.js
+tests/**/*.d.ts
+tests/**/*.map
