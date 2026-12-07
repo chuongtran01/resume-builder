@@ -1,5 +1,5 @@
 /**
- * Classic ATS-compliant resume template
+ * ATS-compliant resume template
  * Single-column layout with clean, professional styling
  * Uses Times New Roman font for traditional appearance
  */
@@ -12,14 +12,13 @@ import {
   formatEducationDateRange,
   formatDate,
 } from './templateHelpers';
-import { registerTemplate } from './templateRegistry';
 
 /**
- * Classic template implementation
+ * ATS template implementation
  */
-export const classicTemplate: ResumeTemplate = {
-  name: 'classic',
-  description: 'Classic single-column template with clean styling and Times New Roman font',
+export const atsTemplate: ResumeTemplate = {
+  name: 'ats',
+  description: 'ATS-safe single-column template with clean styling and Times New Roman font',
 
   render(resume: Resume, options?: TemplateOptions): string {
     // Always start with multiplier 1.0 (11pt base)
@@ -62,11 +61,9 @@ export const classicTemplate: ResumeTemplate = {
 };
 
 // Register the template
-registerTemplate(classicTemplate);
-
 /**
- * Get CSS styles for classic template
- * Classic styling uses Times New Roman font
+ * Get CSS styles for the ATS template
+ * Uses Times New Roman font
  */
 function getCss(multiplier: number = 1.0): string {
   // Base preset with 11pt font size (maximum)

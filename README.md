@@ -7,7 +7,7 @@ A modular, ATS-friendly resume generator that accepts structured JSON input and 
 - 📄 Generate ATS-compliant resumes from structured JSON
 - 🤖 **AI-Powered Resume Enhancement** - Tailor your resume to specific job descriptions
 - 💻 CLI interface for command-line usage
-- 🎨 ATS-safe classic resume template
+- 🎨 ATS-safe resume template
 - ✅ Built-in ATS validation and compliance checking
 - 📊 Change tracking and detailed enhancement reports
 
@@ -139,7 +139,7 @@ The model comes from `GEMINI_MODEL` in `.env` (`gemini-3.1-pro` by default).
 ```
 resume-builder/
 ├── src/
-│   ├── templates/          # ATS-safe classic resume template
+│   ├── templates/          # ATS-safe resume template
 │   ├── services/          # Core business logic
 │   ├── types/             # TypeScript type definitions
 │   ├── utils/             # Utility functions

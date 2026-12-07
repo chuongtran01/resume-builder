@@ -12,8 +12,6 @@ import {
 } from '@services/resumeGenerator';
 import type { Resume } from '@resume-types/resume.types';
 
-// Import templates to ensure they are registered
-import '../../src/templates/index';
 
 // Mock dependencies
 jest.mock('@utils/logger', () => ({
@@ -103,7 +101,7 @@ describe('ResumeGenerator', () => {
       });
 
       expect(result.format).toBe('pdf');
-      expect(result.template).toBe('classic');
+      expect(result.template).toBe('ats');
       expect(result.outputPath).toBeDefined();
       expect(result.fileSize).toBeGreaterThan(0);
     });
@@ -119,7 +117,7 @@ describe('ResumeGenerator', () => {
       });
 
       expect(result.format).toBe('html');
-      expect(result.template).toBe('classic');
+      expect(result.template).toBe('ats');
       expect(result.outputPath).toBe(htmlOutputPath);
       expect(fs.existsSync(htmlOutputPath)).toBe(true);
 
@@ -161,7 +159,7 @@ describe('ResumeGenerator', () => {
       });
 
       expect(result.format).toBe('pdf');
-      expect(result.template).toBe('classic');
+      expect(result.template).toBe('ats');
       expect(result.outputPath).toBeDefined();
       expect(result.fileSize).toBeGreaterThan(0);
     });
@@ -173,7 +171,7 @@ describe('ResumeGenerator', () => {
       });
 
       expect(result.format).toBe('html');
-      expect(result.template).toBe('classic');
+      expect(result.template).toBe('ats');
       expect(result.outputPath).toBe(htmlOutputPath);
       expect(fs.existsSync(htmlOutputPath)).toBe(true);
 
@@ -193,12 +191,12 @@ describe('ResumeGenerator', () => {
       expect(result.atsValidation?.score).toBeLessThanOrEqual(100);
     });
 
-    it('should use the classic template', async () => {
+    it('should use the ATS template', async () => {
       const result = await generateResumeFromObject(testResume, testOutputPath, {
         format: 'pdf',
       });
 
-      expect(result.template).toBe('classic');
+      expect(result.template).toBe('ats');
     });
   });
 
@@ -212,7 +210,7 @@ describe('ResumeGenerator', () => {
       expect(html).toContain('john@example.com');
     });
 
-    it('should render the classic template', async () => {
+    it('should render the ATS template', async () => {
       const html = await generateResumeHtml(testResume);
 
       expect(html).toContain('<!DOCTYPE html>');

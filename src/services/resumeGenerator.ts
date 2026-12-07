@@ -6,7 +6,7 @@
 import type { Resume } from '@resume-types/resume.types';
 import type { ResumeTemplate } from '@resume-types/template.types';
 import { parseResume } from '@utils/resumeParser';
-import { getTemplate } from '@templates/templateRegistry';
+import { atsTemplate } from '@templates/ats';
 import { generateHtmlFile, generateHtmlString } from '@utils/htmlGenerator';
 import { generatePdfFromHtml, calculatePageCount, getBrowser } from '@utils/pdfGenerator';
 import { validateAtsCompliance, type AtsValidationResult } from '@services/atsValidator';
@@ -18,8 +18,6 @@ import * as fs from 'fs-extra';
  */
 export type OutputFormat = 'pdf' | 'html';
 
-const TEMPLATE_NAME = 'classic';
-
 /**
  * Generator options
  */
@@ -28,8 +26,6 @@ export interface GeneratorOptions {
   format?: OutputFormat;
   /** Whether to run ATS validation */
   validate?: boolean;
-  /** Base directory for resolving file references */
-  baseDir?: string;
 }
 
 /**
@@ -48,14 +44,6 @@ export interface GeneratorResult {
   atsValidation?: AtsValidationResult;
   /** Warnings from generation process */
   warnings: string[];
-}
-
-function getClassicTemplate(): ResumeTemplate {
-  const template = getTemplate(TEMPLATE_NAME);
-  if (!template) {
-    throw new Error('Classic resume template is not registered');
-  }
-  return template;
 }
 
 /**
@@ -213,8 +201,8 @@ export async function generateResumeFromFile(
   });
 
   // Get template
-  logger.debug(`Selecting template: ${TEMPLATE_NAME}`);
-  const template = getClassicTemplate();
+  logger.debug(`Selecting template: ${atsTemplate.name}`);
+  const template = atsTemplate;
 
   // Run ATS validation if requested
   let atsValidation: AtsValidationResult | undefined;
@@ -278,7 +266,7 @@ export async function generateResumeFromFile(
   return {
     outputPath: finalOutputPath,
     format: outputFormat,
-    template: TEMPLATE_NAME,
+    template: atsTemplate.name,
     fileSize,
     atsValidation,
     warnings,
@@ -305,8 +293,8 @@ export async function generateResumeFromObject(
   logger.info(`Generating ${outputFormat.toUpperCase()} resume from Resume object`);
 
   // Get template
-  logger.debug(`Selecting template: ${TEMPLATE_NAME}`);
-  const template = getClassicTemplate();
+  logger.debug(`Selecting template: ${atsTemplate.name}`);
+  const template = atsTemplate;
 
   // Run ATS validation if requested
   let atsValidation: AtsValidationResult | undefined;
@@ -370,7 +358,7 @@ export async function generateResumeFromObject(
   return {
     outputPath: finalOutputPath,
     format: outputFormat,
-    template: TEMPLATE_NAME,
+    template: atsTemplate.name,
     fileSize,
     atsValidation,
     warnings,
@@ -389,7 +377,7 @@ export async function generateResumeHtml(
   resume: Resume
 ): Promise<string> {
   // Get template
-  const template = getClassicTemplate();
+  const template = atsTemplate;
 
   // Render template to HTML
   const html = template.render(resume);

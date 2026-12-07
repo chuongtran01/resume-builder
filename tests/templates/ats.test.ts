@@ -1,12 +1,11 @@
 /**
- * Unit tests for classic template
+ * Unit tests for the ATS template
  */
 
-import { classicTemplate } from '@templates/classic';
-import { getTemplate } from '@templates/templateRegistry';
+import { atsTemplate } from '@templates/ats';
 import type { Resume } from '@resume-types/resume.types';
 
-describe('classicTemplate', () => {
+describe('atsTemplate', () => {
   const sampleResume: Resume = {
     personalInfo: {
       name: 'John Doe',
@@ -49,12 +48,12 @@ describe('classicTemplate', () => {
   };
 
   it('should have correct name and description', () => {
-    expect(classicTemplate.name).toBe('classic');
-    expect(classicTemplate.description).toBeDefined();
+    expect(atsTemplate.name).toBe('ats');
+    expect(atsTemplate.description).toBeDefined();
   });
 
   it('should render HTML from resume', () => {
-    const html = classicTemplate.render(sampleResume);
+    const html = atsTemplate.render(sampleResume);
     expect(html).toContain('<!DOCTYPE html>');
     expect(html).toContain('John Doe');
     expect(html).toContain('john@example.com');
@@ -62,13 +61,13 @@ describe('classicTemplate', () => {
     expect(html).toContain('Tech Corp');
   });
 
-  it('should use Times New Roman font (classic styling)', () => {
-    const html = classicTemplate.render(sampleResume);
+  it('should use Times New Roman font (traditional styling)', () => {
+    const html = atsTemplate.render(sampleResume);
     expect(html).toContain('Times New Roman');
   });
 
   it('should include all sections when present', () => {
-    const html = classicTemplate.render(sampleResume);
+    const html = atsTemplate.render(sampleResume);
     expect(html).toContain('Experience');
     expect(html).toContain('Education');
     expect(html).toContain('Skills');
@@ -101,7 +100,7 @@ describe('classicTemplate', () => {
       ],
     } as any;
 
-    const html = classicTemplate.render(resumeWithEducationRanges);
+    const html = atsTemplate.render(resumeWithEducationRanges);
 
     expect(html).toContain('2014 - 2018');
     expect(html).toContain('August 2026 - Present');
@@ -123,7 +122,7 @@ describe('classicTemplate', () => {
       ],
     } as any;
 
-    const html = classicTemplate.render(resumeWithEducationMinor);
+    const html = atsTemplate.render(resumeWithEducationMinor);
 
     expect(html).toContain('Bachelor of Science in Computer Science, Minor in Mathematics');
   });
@@ -142,7 +141,7 @@ describe('classicTemplate', () => {
       ],
     } as any;
 
-    const result = classicTemplate.validate(resumeWithInvalidEducationDates);
+    const result = atsTemplate.validate(resumeWithInvalidEducationDates);
 
     expect(result.isValid).toBe(false);
     expect(result.errors).toContain(
@@ -161,25 +160,14 @@ describe('classicTemplate', () => {
         name: 'John <script>alert("xss")</script> Doe',
       },
     };
-    const html = classicTemplate.render(resumeWithSpecialChars);
+    const html = atsTemplate.render(resumeWithSpecialChars);
     expect(html).not.toContain('<script>');
     expect(html).toContain('&lt;script&gt;');
   });
 
   it('should validate resume', () => {
-    const result = classicTemplate.validate(sampleResume);
+    const result = atsTemplate.validate(sampleResume);
     expect(result.isValid).toBe(true);
     expect(result.errors).toHaveLength(0);
-  });
-
-  it('should be registered in template registry', () => {
-    const template = getTemplate('classic');
-    expect(template).toBeDefined();
-    expect(template?.name).toBe('classic');
-  });
-
-  it('should be the only registered template', () => {
-    expect(getTemplate('classic')).toBeDefined();
-    expect(getTemplate('modern')).toBeUndefined();
   });
 });

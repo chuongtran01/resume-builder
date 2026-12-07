@@ -29,7 +29,7 @@ export interface TemplateOptions {
  * All templates must implement this interface
  */
 export interface ResumeTemplate {
-  /** Template name (currently "classic") */
+  /** Template name (currently "ats") */
   name: string;
   /** Template description */
   description: string;
@@ -47,15 +47,3 @@ export interface ResumeTemplate {
    */
   validate(resume: Resume): ValidationResult;
 }
-
-/**
- * Template registry type
- * Maps template names to template instances
- */
-export type TemplateRegistry = Record<string, ResumeTemplate>;
-
-/**
- * Template factory function type
- * Creates a new template instance
- */
-export type TemplateFactory = () => ResumeTemplate;

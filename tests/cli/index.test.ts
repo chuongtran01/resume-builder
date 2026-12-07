@@ -6,9 +6,6 @@ import { execSync } from 'child_process';
 import * as path from 'path';
 import * as fs from 'fs-extra';
 
-// Import templates to ensure they are registered
-import '../../src/templates';
-
 describe('CLI', () => {
   // Use ts-node to run TypeScript source directly to avoid path alias issues
   const cliSourcePath = path.join(__dirname, '../../src/cli/index.ts');

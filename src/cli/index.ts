@@ -58,9 +58,6 @@ program
         logger.setVerbose(true);
       }
 
-      // Import templates to ensure they are registered
-      await import('@templates/index');
-
       // Import here to avoid circular dependencies
       const { generateResumeFromFile } = await import('@services/resumeGenerator');
 
@@ -402,9 +399,6 @@ program
         logger.setVerbose(true);
       }
 
-      // Import templates to ensure they are registered
-      await import('@templates/index');
-
       // Validate required options
       if (!options.input) {
         logger.error('❌ Error: --input is required');
@@ -709,9 +703,9 @@ program
         process.exit(1);
       }
 
-      const { createResumeSkeleton } = await import('@utils/resumeTemplate');
+      const { createStarterResume } = await import('@utils/starterResume');
       await fs.ensureDir(path.dirname(outputPath));
-      await fs.writeJson(outputPath, createResumeSkeleton(), { spaces: 2 });
+      await fs.writeJson(outputPath, createStarterResume(), { spaces: 2 });
 
       logger.success(`✅ Created ${outputPath}`);
       logger.info('💡 Edit the placeholders, then run: generate --input <path> --output <file>.pdf');

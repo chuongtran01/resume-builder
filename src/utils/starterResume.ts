@@ -8,7 +8,7 @@
 
 import type { Resume } from '@resume-types/resume.types';
 
-export function createResumeSkeleton(): Resume {
+export function createStarterResume(): Resume {
   return {
     personalInfo: {
       name: 'Your Name',

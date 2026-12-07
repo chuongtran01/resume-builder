@@ -1,19 +1,18 @@
 /**
- * Unit tests for the starter resume skeleton
+ * Unit tests for the starter resume
  */
 
-import { createResumeSkeleton } from '@utils/resumeTemplate';
+import { createStarterResume } from '@utils/starterResume';
 import { validateResume } from '@utils/resumeParser';
-import '@templates/index';
 import { generateResumeHtml } from '@services/resumeGenerator';
 
-describe('createResumeSkeleton', () => {
+describe('createStarterResume', () => {
   it('passes resume validation', () => {
-    expect(validateResume(createResumeSkeleton())).toEqual([]);
+    expect(validateResume(createStarterResume())).toEqual([]);
   });
 
   it('includes every optional section', () => {
-    const resume = createResumeSkeleton();
+    const resume = createStarterResume();
     for (const key of [
       'summary',
       'education',
@@ -29,7 +28,7 @@ describe('createResumeSkeleton', () => {
   });
 
   it('hides rarely-used sections by default', () => {
-    const resume = createResumeSkeleton();
+    const resume = createStarterResume();
     expect(resume.certifications?.every((c) => c.disabled)).toBe(true);
     expect(resume.languages?.every((l) => l.disabled)).toBe(true);
     expect(resume.awards?.every((a) => a.disabled)).toBe(true);
@@ -37,7 +36,7 @@ describe('createResumeSkeleton', () => {
   });
 
   it('renders to HTML without the disabled sections', async () => {
-    const html = await generateResumeHtml(createResumeSkeleton());
+    const html = await generateResumeHtml(createStarterResume());
     expect(html).toContain('Your Name');
     expect(html).toContain('Experience');
     expect(html).not.toContain('Certification Name');
