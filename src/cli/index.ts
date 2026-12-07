@@ -688,6 +688,41 @@ program
     }
   });
 
+// Init command: write a starter resume JSON
+interface InitOptions {
+  output: string;
+  force: boolean;
+}
+
+program
+  .command('init')
+  .description('Create a starter resume JSON file with every section')
+  .option('-o, --output <path>', 'Path for the new resume JSON file', 'resume.json')
+  .option('--force', 'Overwrite the file if it already exists', false)
+  .action(async (options: InitOptions) => {
+    try {
+      const outputPath = path.resolve(options.output);
+
+      if (!options.force && (await fs.pathExists(outputPath))) {
+        logger.error(`❌ Error: File already exists: ${outputPath}`);
+        logger.info('💡 Use --force to overwrite it, or choose another path with --output');
+        process.exit(1);
+      }
+
+      const { createResumeSkeleton } = await import('@utils/resumeTemplate');
+      await fs.ensureDir(path.dirname(outputPath));
+      await fs.writeJson(outputPath, createResumeSkeleton(), { spaces: 2 });
+
+      logger.success(`✅ Created ${outputPath}`);
+      logger.info('💡 Edit the placeholders, then run: generate --input <path> --output <file>.pdf');
+      logger.info('   Set "disabled": true on any entry to hide it from the resume');
+      process.exit(0);
+    } catch (error) {
+      logger.error(`\n❌ Error: ${error instanceof Error ? error.message : String(error)}`);
+      process.exit(1);
+    }
+  });
+
 // Parse command line arguments
 if (require.main === module) {
   program.parse();

@@ -4,9 +4,10 @@ JOB    ?= resumes/job-description.txt
 OUTDIR ?= output
 TEMP   ?=
 
-.PHONY: resume pdf html validate enhance test lint build clean help
+.PHONY: init resume pdf html validate enhance test lint build clean help
 
 help:
+	@echo "make init      Create a starter resume JSON at $(INPUT)"
 	@echo "make resume    Generate $(OUTPUT).pdf from $(INPUT)"
 	@echo "make html      Generate $(OUTPUT).html from $(INPUT)"
 	@echo "make validate  Generate the PDF with ATS validation"
@@ -17,6 +18,9 @@ help:
 	@echo "make clean     Remove dist/"
 	@echo ""
 	@echo "Override paths: make resume INPUT=path/to/resume.json OUTPUT=output/name JOB=path/to/job.txt"
+
+init:
+	npm run dev -- init --output $(INPUT)
 
 resume: pdf
 

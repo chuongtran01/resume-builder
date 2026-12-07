@@ -50,6 +50,29 @@ describe('CLI', () => {
     });
   });
 
+  describe('init command', () => {
+    const initPath = path.join(__dirname, '../output/init-resume.json');
+
+    afterEach(() => {
+      fs.removeSync(initPath);
+    });
+
+    it('creates a starter resume and refuses to overwrite it', () => {
+      const run = (extra = ''): string =>
+        execSync(`${cliPath} init --output ${initPath} ${extra}`, {
+          encoding: 'utf-8',
+          cwd: path.join(__dirname, '../..'),
+        });
+
+      run();
+      const created = fs.readJsonSync(initPath) as { personalInfo: { name: string } };
+      expect(created.personalInfo.name).toBe('Your Name');
+
+      expect(() => run()).toThrow();
+      expect(() => run('--force')).not.toThrow();
+    });
+  });
+
   describe('version command', () => {
     it('should display version when --version is used', () => {
       const output = execSync(`${cliPath} --version`, { 
