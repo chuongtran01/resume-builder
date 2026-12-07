@@ -17,7 +17,6 @@ The Resume Builder API provides REST endpoints for generating ATS-compliant resu
 
 2. **Set up environment variables (optional):**
    - Create a `.env` file if you plan to use AI enhancement features
-   - See [GEMINI_SETUP.md](./GEMINI_SETUP.md) for configuration details
 
 ### Starting the Server
 
