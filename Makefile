@@ -2,7 +2,6 @@ INPUT  ?= resumes/resume.json
 OUTPUT ?= resumes/output/ChuongTran_Resume
 JOB    ?= resumes/job-description.txt
 OUTDIR ?= output
-TEMP   ?=
 
 .PHONY: init resume pdf html validate enhance test lint build clean help
 
@@ -34,7 +33,7 @@ validate:
 	npm run dev -- generate --input $(INPUT) --output $(OUTPUT).pdf --validate
 
 enhance:
-	npm run dev -- enhanceResume --input $(INPUT) --job $(JOB) --output $(OUTDIR)$(if $(TEMP), --ai-temperature $(TEMP))
+	npm run dev -- enhanceResume --input $(INPUT) --job $(JOB) --output $(OUTDIR)
 
 test:
 	npm test

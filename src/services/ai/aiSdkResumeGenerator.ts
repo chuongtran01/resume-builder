@@ -36,7 +36,6 @@ export interface AISdkResumeGeneratorConfig {
   model: LanguageModel;
   /** Provider label used in error messages (e.g. 'google') */
   provider?: string;
-  temperature?: number;
   maxTokens?: number;
   /** Retries after the first attempt, handled by the AI SDK with backoff */
   maxRetries?: number;
@@ -128,7 +127,6 @@ export function createAISdkResumeClient(config: AISdkResumeGeneratorConfig): AIS
       }),
       system: promptMessages.system,
       prompt: promptMessages.prompt,
-      temperature: config.temperature,
       maxOutputTokens: config.maxTokens,
       maxRetries: config.maxRetries,
       abortSignal: abortSignal(),
@@ -168,7 +166,6 @@ export function createAISdkResumeClient(config: AISdkResumeGeneratorConfig): AIS
       }),
       system: promptMessages.system,
       prompt: promptMessages.prompt,
-      temperature: config.temperature,
       maxOutputTokens: config.maxTokens,
       maxRetries: config.maxRetries,
       abortSignal: abortSignal(),

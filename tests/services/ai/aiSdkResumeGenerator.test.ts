@@ -87,7 +87,6 @@ describe('createAISdkResumeClient', () => {
 
     const generator = createAISdkResumeClient({
       model: 'google/gemini-3-flash',
-      temperature: 0.2,
       maxTokens: 1000,
       maxRetries: 1,
     });
@@ -102,8 +101,7 @@ describe('createAISdkResumeClient', () => {
         model: 'google/gemini-3-flash',
         system: expect.stringContaining('expert resume reviewer'),
         prompt: expect.stringContaining('RESUME'),
-        temperature: 0.2,
-        maxOutputTokens: 1000,
+          maxOutputTokens: 1000,
         maxRetries: 1,
         output: expect.any(Object),
       })

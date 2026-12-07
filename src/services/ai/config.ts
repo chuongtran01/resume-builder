@@ -33,8 +33,6 @@ export interface AIConfig {
   apiKey: string;
   /** Model id for the provider */
   model: string;
-  /** Temperature (0-1) for creativity control */
-  temperature?: number;
   /** Request timeout in milliseconds */
   timeout?: number;
   /** Retries after the first attempt */
@@ -62,7 +60,6 @@ const ENV_VARS = {
   PROVIDER: 'AI_PROVIDER',
   API_KEY: 'AI_API_KEY',
   MODEL: 'AI_MODEL',
-  TEMPERATURE: 'AI_TEMPERATURE',
   TIMEOUT: 'AI_TIMEOUT',
   MAX_RETRIES: 'AI_MAX_RETRIES',
 } as const;
@@ -115,14 +112,6 @@ function loadFromEnvironment(): Partial<AIConfig> | undefined {
     apiKey,
     model: getEnvVar(ENV_VARS.MODEL) || (isProvider(provider) ? DEFAULT_MODELS[provider] : undefined),
   };
-
-  const temperature = getEnvVar(ENV_VARS.TEMPERATURE);
-  if (temperature) {
-    const parsed = parseFloat(temperature);
-    if (!isNaN(parsed) && parsed >= 0 && parsed <= 1) {
-      config.temperature = parsed;
-    }
-  }
 
   const timeout = parsePositiveInteger(getEnvVar(ENV_VARS.TIMEOUT));
   if (timeout !== undefined) {
@@ -214,12 +203,6 @@ function validateConfig(config: AIConfig | undefined): ConfigValidationResult {
   // For an unsupported provider there is no default model, so that error is enough
   if (isProvider(config.provider) && (!config.model || config.model.trim() === '')) {
     errors.push('AI model is required');
-  }
-
-  if (config.temperature !== undefined) {
-    if (typeof config.temperature !== 'number' || config.temperature < 0 || config.temperature > 1) {
-      errors.push('AI temperature must be a number between 0 and 1');
-    }
   }
 
   if (config.timeout !== undefined) {

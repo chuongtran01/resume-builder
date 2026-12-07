@@ -37,7 +37,6 @@ interface EnhanceOptions {
   job?: string;
   output: string;
   format: string;
-  aiTemperature?: number;
   verbose: boolean;
 }
 
@@ -390,7 +389,6 @@ program
   .option('-j, --job <path>', 'Path to job description file (required)')
   .option('-o, --output <path>', 'Output directory for enhanced files', './output')
   .option('-f, --format <format>', 'Output format (pdf, html)', 'pdf')
-  .option('--ai-temperature <temp>', 'AI temperature 0-1 (default: 0.7)', parseFloat)
   .option('-v, --verbose', 'Enable verbose logging', false)
   .action(async (options: EnhanceOptions) => {
     try {
@@ -471,15 +469,6 @@ program
         process.exit(1);
       }
 
-      // Validate AI temperature if provided
-      if (options.aiTemperature !== undefined) {
-        if (isNaN(options.aiTemperature) || options.aiTemperature < 0 || options.aiTemperature > 1) {
-          logger.error(`❌ Error: Invalid AI temperature "${options.aiTemperature}"`);
-          logger.info('💡 Temperature must be a number between 0 and 1');
-          process.exit(1);
-        }
-      }
-
       logger.info('🚀 Starting resume enhancement...\n');
 
       // Step 1: Load and parse resume
@@ -513,22 +502,16 @@ program
 
       const { createModel } = await import('@services/ai/model');
       const { createAISdkResumeClient } = await import('@services/ai/aiSdkResumeGenerator');
-      const finalConfig = {
-        ...aiConfig,
-        temperature: options.aiTemperature ?? aiConfig.temperature ?? 0.7,
-      };
       const aiClient = createAISdkResumeClient({
-        model: createModel(finalConfig),
-        provider: finalConfig.provider,
-        temperature: finalConfig.temperature,
-        timeout: finalConfig.timeout ?? 30000,
-        maxRetries: finalConfig.maxRetries ?? 2,
+        model: createModel(aiConfig),
+        provider: aiConfig.provider,
+        timeout: aiConfig.timeout ?? 30000,
+        maxRetries: aiConfig.maxRetries ?? 2,
       });
 
       logger.success('   ✅ AI client initialized');
-      logger.info(`   🔌 Provider: ${finalConfig.provider}`);
-      logger.info(`   📊 Model: ${finalConfig.model}`);
-      logger.info(`   🌡️  Temperature: ${finalConfig.temperature}${options.aiTemperature === undefined ? ' (default)' : ''}`);
+      logger.info(`   🔌 Provider: ${aiConfig.provider}`);
+      logger.info(`   📊 Model: ${aiConfig.model}`);
 
       // Enhance resume using AI
       logger.info('\n🤖 Step 4: Enhancing resume with AI...');
@@ -593,13 +576,8 @@ program
         logger.warn(`\n   Missing Skills: ${enhancementResult.missingSkills.slice(0, 5).join(', ')}${enhancementResult.missingSkills.length > 5 ? '...' : ''}`);
       }
 
-      const actualTemperature = options.aiTemperature !== undefined
-        ? options.aiTemperature
-        : (finalConfig.temperature ?? 0.7);
-
-      logger.info(`\n🤖 AI Client: ${finalConfig.provider}`);
-      logger.info(`   Model: ${finalConfig.model}`);
-      logger.info(`   Temperature: ${actualTemperature}${options.aiTemperature === undefined ? ' (default)' : ''}`);
+      logger.info(`\n🤖 AI Client: ${aiConfig.provider}`);
+      logger.info(`   Model: ${aiConfig.model}`);
 
       process.exit(0);
     } catch (error) {

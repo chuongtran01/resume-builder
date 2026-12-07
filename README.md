@@ -33,7 +33,7 @@ AI_API_KEY=your-api-key-here
 # AI_MODEL=gemini-3.1-pro # optional; defaults: google -> gemini-3.1-pro, anthropic -> claude-sonnet-5-5, openai -> gpt-5
 ```
 
-Other optional settings are `AI_TEMPERATURE`, `AI_TIMEOUT` (ms) and `AI_MAX_RETRIES`.
+Other optional settings are `AI_TIMEOUT` (ms) and `AI_MAX_RETRIES`.
 
 ### 2. Use the Makefile
 
@@ -58,12 +58,11 @@ Paths are variables you can override on the command line:
 | `OUTPUT` | `resumes/output/ChuongTran_Resume` | `resume`, `html`, `validate` (extension is added) |
 | `JOB` | `resumes/job-description.txt` | `enhance` |
 | `OUTDIR` | `output` | `enhance` |
-| `TEMP` | _(unset, AI default 0.7)_ | `enhance` (AI temperature) |
 
 ```bash
 make init INPUT=resumes/new.json
 make resume INPUT=examples/mock-resume.json OUTPUT=output/my-resume
-make enhance INPUT=examples/mock-resume.json JOB=examples/mock-job-description.txt TEMP=0.5
+make enhance INPUT=examples/mock-resume.json JOB=examples/mock-job-description.txt
 ```
 
 Edit the defaults at the top of the `Makefile` to match your own file locations.
@@ -124,7 +123,6 @@ npm run dev -- enhanceResume --input resume.json --job job-description.txt
 - `--job, -j <path>` - Path to job description file (required)
 - `--output, -o <path>` - Output directory (default: `./output`)
 - `--format, -f <format>` - `pdf` or `html` (default: `pdf`)
-- `--ai-temperature <temp>` - AI temperature 0-1 (default: `0.7`)
 - `--verbose, -v` - Enable verbose logging
 
 The provider and model come from `AI_PROVIDER` and `AI_MODEL` in `.env`.
@@ -220,7 +218,6 @@ npm run format   # Format with Prettier
 - Failed requests are retried automatically (`AI_MAX_RETRIES`)
 
 **AI enhancement produces unexpected results**
-- Try adjusting the `--ai-temperature` value (lower = more conservative, higher = more creative)
 - Set `AI_MODEL` in `.env` to the model you want to use
 - Review the enhanced resume and markdown report to see all changes
 

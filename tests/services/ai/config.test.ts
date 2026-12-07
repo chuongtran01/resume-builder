@@ -18,7 +18,6 @@ const ENV_NAMES = [
   'AI_PROVIDER',
   'AI_API_KEY',
   'AI_MODEL',
-  'AI_TEMPERATURE',
   'AI_TIMEOUT',
   'AI_MAX_RETRIES',
 ];
@@ -55,7 +54,6 @@ describe('AI Configuration Management', () => {
     it('loads configuration from environment variables', async () => {
       process.env.AI_API_KEY = 'test-api-key-123';
       process.env.AI_MODEL = 'gemini-3.5-flash';
-      process.env.AI_TEMPERATURE = '0.8';
 
       const config = await loadAIConfig({
         loadFromFile: false,
@@ -63,7 +61,6 @@ describe('AI Configuration Management', () => {
 
       expect(config?.apiKey).toBe('test-api-key-123');
       expect(config?.model).toBe('gemini-3.5-flash');
-      expect(config?.temperature).toBe(0.8);
     });
 
     it('accepts gemini-3.5-flash from environment variables', async () => {
@@ -82,7 +79,6 @@ describe('AI Configuration Management', () => {
         provider: 'google',
         apiKey: 'file-api-key-456',
         model: 'gemini-3.5-flash',
-        temperature: 0.6,
       };
 
       await fs.writeJSON(configPath, configContent);
@@ -94,7 +90,6 @@ describe('AI Configuration Management', () => {
 
       expect(config?.apiKey).toBe('file-api-key-456');
       expect(config?.model).toBe('gemini-3.5-flash');
-      expect(config?.temperature).toBe(0.6);
     });
 
     it('loads configuration from a legacy nested JSON file', async () => {
@@ -151,14 +146,12 @@ describe('AI Configuration Management', () => {
       await fs.writeJSON(configPath, {
         apiKey: 'file-key',
         model: 'gemini-3.1-pro',
-        temperature: 0.9,
       });
 
       const config = await loadAIConfig({ configPath });
 
       expect(config?.apiKey).toBe('file-key');
       expect(config?.model).toBe('gemini-3.1-pro');
-      expect(config?.temperature).toBe(0.9);
     });
 
     it('rejects unsupported providers', async () => {
@@ -181,21 +174,6 @@ describe('AI Configuration Management', () => {
           loadFromEnv: false,
         })
       ).rejects.toThrow(/AI API key is required/);
-    });
-
-    it('validates temperature range', async () => {
-      await fs.writeJSON(configPath, {
-        apiKey: 'test-key',
-        model: 'gemini-3.5-flash',
-        temperature: 1.5,
-      });
-
-      await expect(
-        loadAIConfig({
-          configPath,
-          loadFromEnv: false,
-        })
-      ).rejects.toThrow(/temperature must be a number between 0 and 1/);
     });
 
     it('handles missing config files gracefully', async () => {
@@ -234,7 +212,6 @@ describe('AI Configuration Management', () => {
 
     it('uses the provider default model when none is set', async () => {
       process.env.AI_API_KEY = 'test-key';
-      process.env.AI_TEMPERATURE = '0.75';
       process.env.AI_TIMEOUT = '45000';
       process.env.AI_MAX_RETRIES = '5';
 
@@ -243,21 +220,18 @@ describe('AI Configuration Management', () => {
       });
 
       expect(config?.model).toBe('gemini-3.1-pro');
-      expect(config?.temperature).toBe(0.75);
       expect(config?.timeout).toBe(45000);
       expect(config?.maxRetries).toBe(5);
     });
 
     it('ignores invalid numeric environment variables', async () => {
       process.env.AI_API_KEY = 'test-key';
-      process.env.AI_TEMPERATURE = 'invalid';
       process.env.AI_TIMEOUT = '0';
 
       const config = await loadAIConfig({
         loadFromFile: false,
       });
 
-      expect(config?.temperature).toBeUndefined();
       expect(config?.timeout).toBeUndefined();
     });
   });
@@ -304,7 +278,6 @@ describe('AI Configuration Management', () => {
       process.env.AI_PROVIDER = 'Anthropic';
       process.env.AI_API_KEY = 'key';
       process.env.AI_MODEL = 'claude-haiku-5-5';
-      process.env.AI_TEMPERATURE = '0.2';
       process.env.AI_TIMEOUT = '60000';
       process.env.AI_MAX_RETRIES = '4';
 
@@ -314,7 +287,6 @@ describe('AI Configuration Management', () => {
         provider: 'anthropic',
         apiKey: 'key',
         model: 'claude-haiku-5-5',
-        temperature: 0.2,
         timeout: 60000,
         maxRetries: 4,
       });
