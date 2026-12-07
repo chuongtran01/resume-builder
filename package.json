@@ -1,7 +1,7 @@
 {
   "name": "resume-builder",
   "version": "1.0.0",
-  "description": "A modular, ATS-friendly resume generator that accepts structured JSON input and produces professional, machine-readable resumes in PDF or HTML format",
+  "description": "CLI that generates ATS-friendly PDF/HTML resumes from JSON, with optional AI tailoring to job descriptions via Gemini.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "bin": {

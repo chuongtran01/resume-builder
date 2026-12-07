@@ -1,6 +1,6 @@
 # Resume Builder
 
-A modular, ATS-friendly resume generator that accepts structured JSON input and produces professional, machine-readable resumes in PDF or HTML format.
+A CLI that generates ATS-friendly PDF or HTML resumes from a single JSON file, with optional AI tailoring to a job description via Gemini.
 
 ## Features
 
