@@ -19,6 +19,7 @@ jest.mock('../../../src/services/atsValidator', () => ({
 
 describe('enhancementResponseParser', () => {
   const resume: Resume = {
+    summary: 'Software engineer',
     personalInfo: {
       name: 'Jane Doe',
       email: 'jane@example.com',

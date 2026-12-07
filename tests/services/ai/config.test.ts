@@ -11,6 +11,9 @@ import {
   type GeminiProviderConfig,
 } from '../../../src/services/ai/config';
 
+// Prevent loadGeminiConfig from reading the developer's real .env file
+jest.mock('dotenv', () => ({ config: jest.fn(() => ({ parsed: {} })) }));
+
 describe('Gemini Configuration Management', () => {
   let tempDir: string;
   let configPath: string;
