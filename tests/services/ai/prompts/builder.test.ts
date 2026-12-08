@@ -54,7 +54,7 @@ describe('Prompt Builder', () => {
       const messages = buildReviewPromptMessages(reviewContext);
 
       expect(messages.system).toContain('expert resume reviewer');
-      expect(messages.system).toContain('EXAMPLES');
+      expect(messages.system).toContain('## EXAMPLE');
       expect(messages.system).not.toContain('Test User');
       expect(messages.prompt).toContain('Test User');
       expect(messages.prompt).toContain('React');
@@ -65,7 +65,8 @@ describe('Prompt Builder', () => {
     it('includes resume, job and review findings in the prompt only', () => {
       const messages = buildModifyPromptMessages(modifyContext);
 
-      expect(messages.system).toContain('CRITICAL RULES');
+      expect(messages.system).toContain('## RULES');
+      expect(messages.system).toContain('EDIT OPERATIONS');
       expect(messages.system).not.toContain('Test User');
       expect(messages.prompt).toContain('Test User');
       expect(messages.prompt).toContain('Missing keywords');

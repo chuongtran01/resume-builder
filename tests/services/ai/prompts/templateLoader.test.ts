@@ -12,7 +12,7 @@ describe('templateLoader', () => {
     const text = loadPromptTemplateText('review.system.md');
 
     expect(text).toContain('expert resume reviewer');
-    expect(text).toContain('OUTPUT FORMAT');
+    expect(text).toContain('prioritizedActions');
   });
 
   it('throws a clear error when a prompt template is missing', () => {
