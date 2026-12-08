@@ -154,7 +154,6 @@ export function createAISdkResumeClient(config: AISdkResumeGeneratorConfig): AIS
     const promptMessages = buildReviewPromptMessages({
       resume: request.resume,
       jobInfo: request.jobInfo,
-      options: request.options as Record<string, unknown> | undefined,
     });
 
     const result = await generateText({
@@ -188,13 +187,11 @@ export function createAISdkResumeClient(config: AISdkResumeGeneratorConfig): AIS
       );
     }
 
-    const options = request.options as Record<string, unknown> | undefined;
     const promptMessages = buildModifyPromptMessages({
       resume: request.resume,
       jobInfo: request.jobInfo,
       reviewResult: request.reviewResult,
       validationFeedback: request.validationFeedback,
-      options,
     });
 
     const result = await generateText({
