@@ -16,13 +16,154 @@ const AI_TIMEOUT_MS = 120_000;
 /** Retries after the first failed AI request (the SDK backs off between tries) */
 const AI_MAX_RETRIES = 2;
 
-// Set up program metadata
 program
   .name('resume-builder')
   .description('A modular, ATS-friendly resume generator')
   .version(packageJson.version || '1.0.0');
 
-// Configure logger verbose mode (will be set per command)
+// ---------------------------------------------------------------------------
+// Shared helpers
+// ---------------------------------------------------------------------------
+
+/** Exit with a message unless a required option was given. */
+function requireOption(value: string | undefined, flag: string, what: string, example: string): string {
+  if (value) {
+    return value;
+  }
+  logger.error(`❌ Error: ${flag} is required`);
+  logger.info(`💡 Tip: Use ${flag} <path> to specify ${what}`);
+  logger.info(`   Example: ${flag} ${example}`);
+  program.help();
+  return process.exit(1);
+}
+
+/** Resolve a path and exit unless it is an existing file. */
+async function requireFile(filePath: string, label: string): Promise<string> {
+  const resolved = path.resolve(filePath);
+  if (!(await fs.pathExists(resolved))) {
+    logger.error(`❌ Error: ${label} not found: ${resolved}`);
+    logger.info('💡 Suggestions:');
+    logger.info('   - Check if the file path is correct');
+    logger.info(`   - Ensure the file exists at: ${resolved}`);
+    logger.info('   - Use an absolute path or a path relative to the current directory');
+    process.exit(1);
+  }
+  if (!(await fs.stat(resolved)).isFile()) {
+    logger.error(`❌ Error: ${label} is not a file: ${resolved}`);
+    process.exit(1);
+  }
+  return resolved;
+}
+
+/** Resolve a directory and exit unless it can be written to (optionally creating it). */
+async function requireWritableDir(dir: string, create: boolean): Promise<string> {
+  const resolved = path.resolve(dir);
+  try {
+    if (create) {
+      await fs.ensureDir(resolved);
+    } else if (!(await fs.pathExists(resolved))) {
+      logger.error(`❌ Error: Output directory does not exist: ${resolved}`);
+      logger.info(`💡 Create it with: mkdir -p ${resolved}`);
+      process.exit(1);
+    }
+    await fs.access(resolved, fs.constants.W_OK);
+  } catch {
+    logger.error(`❌ Error: Cannot write to output directory: ${resolved}`);
+    logger.info('💡 Check directory permissions and that you have write access');
+    process.exit(1);
+  }
+  return resolved;
+}
+
+function requireFormat(format: string): 'pdf' | 'html' {
+  const lower = format.toLowerCase();
+  if (lower !== 'pdf' && lower !== 'html') {
+    logger.error(`❌ Error: Invalid format "${format}"`);
+    logger.info('💡 Valid formats are: pdf, html');
+    process.exit(1);
+  }
+  return lower;
+}
+
+/** Print a helpful message for any error a command can throw. */
+async function reportError(error: unknown): Promise<void> {
+  const { FileNotFoundError, InvalidJsonError, ResumeValidationError, MissingRequiredFieldError } =
+    await import('@utils/resumeParser');
+  const { PdfGenerationError } = await import('@utils/pdfGenerator');
+  const { JsonWriteError } = await import('@services/enhancedResumeGenerator');
+  const { MarkdownWriteError } = await import('@services/mdGenerator');
+  const { AIProviderError, RateLimitError, NetworkError, TimeoutError } = await import('@services/ai/errors');
+
+  if (error instanceof FileNotFoundError) {
+    logger.error(`\n❌ ${error.message}`);
+    logger.info('💡 Check that the file path is correct and the file exists');
+  } else if (error instanceof InvalidJsonError) {
+    logger.error(`\n❌ ${error.message}`);
+    logger.info('💡 Validate your JSON syntax: check for missing commas, brackets or quotes');
+  } else if (error instanceof ResumeValidationError) {
+    logger.error(`\n❌ ${error.message}`);
+    if (error.errors.length > 0) {
+      logger.info('\n   Validation errors:');
+      error.errors.forEach(err => logger.error(`   - ${err}`));
+    }
+    logger.info('\n💡 Ensure all required fields are present; see src/types/resume.types.ts for the schema');
+  } else if (error instanceof MissingRequiredFieldError) {
+    logger.error(`\n❌ ${error.message}`);
+    logger.info('💡 Check your resume JSON and ensure all required fields are included');
+  } else if (error instanceof PdfGenerationError) {
+    logger.error(`\n❌ ${error.message}`);
+    logger.info('💡 Ensure Puppeteer dependencies are installed, or try --format html');
+    if (error.originalError) {
+      logger.info(`   Original error: ${error.originalError.message}`);
+    }
+  } else if (error instanceof JsonWriteError || error instanceof MarkdownWriteError) {
+    logger.error(`\n❌ ${error.message}`);
+    logger.info('💡 Check output directory permissions and free disk space');
+  } else if (error instanceof AIProviderError) {
+    logger.error(`\n❌ AI Provider Error: ${error.message}`);
+    if (error instanceof RateLimitError) {
+      logger.info('💡 Rate limit exceeded. Please wait before retrying.');
+      if (error.retryAfter) {
+        logger.info(`   Retry after: ${error.retryAfter} seconds`);
+      }
+    } else if (error instanceof NetworkError) {
+      logger.info('💡 Network error. Please check your internet connection.');
+    } else if (error instanceof TimeoutError) {
+      logger.info('💡 Request timeout. The model took too long to respond.');
+    } else {
+      logger.info('💡 Check that your API key is valid, then try again later');
+    }
+  } else {
+    logger.error(error instanceof Error ? `\n❌ Error: ${error.message}` : '\n❌ Unknown error occurred');
+    if (logger.isVerbose()) {
+      logger.error(error instanceof Error ? `\nStack trace:\n${error.stack}` : String(error));
+    } else {
+      logger.info('💡 Tip: Use --verbose flag to see detailed error information');
+    }
+  }
+}
+
+/** Run a command body: honor --verbose, exit 0 on success, report errors and exit 1 on failure. */
+function runCommand<T extends { verbose?: boolean }>(
+  body: (options: T) => Promise<void>
+): (options: T) => Promise<void> {
+  return async options => {
+    try {
+      if (options.verbose) {
+        logger.setVerbose(true);
+      }
+      await body(options);
+      process.exit(0);
+    } catch (error) {
+      await reportError(error);
+      process.exit(1);
+    }
+  };
+}
+
+// ---------------------------------------------------------------------------
+// generate
+// ---------------------------------------------------------------------------
 
 interface GenerateOptions {
   input?: string;
@@ -32,20 +173,6 @@ interface GenerateOptions {
   verbose: boolean;
 }
 
-interface ValidateOptions {
-  input?: string;
-  verbose: boolean;
-}
-
-interface EnhanceOptions {
-  input?: string;
-  job?: string;
-  output: string;
-  format: string;
-  verbose: boolean;
-}
-
-// Generate resume command (will be implemented in Task 8.2)
 program
   .command('generate')
   .description('Generate a resume from JSON input')
@@ -55,337 +182,113 @@ program
   .option('-f, --format <format>', 'Output format (pdf, html)', 'pdf')
   .option('--validate', 'Run ATS validation', false)
   .option('-v, --verbose', 'Enable verbose logging', false)
-  .action(async (options: GenerateOptions) => {
-    try {
-      // Set verbose mode if requested
-      if (options.verbose) {
-        logger.setVerbose(true);
-      }
-
-      // Import here to avoid circular dependencies
+  .action(
+    runCommand(async (options: GenerateOptions) => {
+      // Imported here to avoid circular dependencies
       const { generateResumeFromFile } = await import('@services/resumeGenerator');
 
-      // Validate required options
-      if (!options.input) {
-        logger.error('❌ Error: --input is required');
-        logger.info('💡 Tip: Use --input <path> to specify the resume JSON file');
-        logger.info('   Example: --input examples/mock-resume.json');
-        program.help();
-        process.exit(1);
-      }
+      const input = requireOption(options.input, '--input', 'the resume JSON file', 'examples/mock-resume.json');
+      const output = requireOption(options.output, '--output', 'where to save the generated resume', 'resume.pdf');
 
-      if (!options.output) {
-        logger.error('❌ Error: --output is required');
-        logger.info('💡 Tip: Use --output <path> to specify where to save the generated resume');
-        logger.info('   Example: --output resume.pdf');
-        program.help();
-        process.exit(1);
-      }
-
-      // Validate input file
-      const inputPath = path.resolve(options.input);
-      const inputExists = await fs.pathExists(inputPath);
-      if (!inputExists) {
-        logger.error(`❌ Error: Input file not found: ${inputPath}`);
-        logger.info('💡 Suggestions:');
-        logger.info(`   - Check if the file path is correct`);
-        logger.info(`   - Ensure the file exists at: ${inputPath}`);
-        logger.info(`   - Use an absolute path or a path relative to the current directory`);
-        process.exit(1);
-      }
-
-      // Check if input is a file (not a directory)
-      const inputStats = await fs.stat(inputPath);
-      if (!inputStats.isFile()) {
-        logger.error(`❌ Error: Input path is not a file: ${inputPath}`);
-        logger.info('💡 Tip: The --input option must point to a JSON file, not a directory');
-        process.exit(1);
-      }
-
-      // Check if input file has .json extension (warning, not error)
+      const inputPath = await requireFile(input, 'Input file');
       if (!inputPath.toLowerCase().endsWith('.json')) {
         logger.warn(`⚠️  Warning: Input file does not have .json extension: ${inputPath}`);
-        logger.info('💡 Tip: Resume files should typically have a .json extension');
       }
-
-      // Validate output path
-      const outputPath = path.resolve(options.output);
-      const outputDir = path.dirname(outputPath);
-      const outputDirExists = await fs.pathExists(outputDir);
-
-      if (!outputDirExists) {
-        logger.error(`❌ Error: Output directory does not exist: ${outputDir}`);
-        logger.info('💡 Suggestions:');
-        logger.info(`   - Create the directory: mkdir -p ${outputDir}`);
-        logger.info(`   - Use an existing directory for the output path`);
-        process.exit(1);
-      }
-
-      // Check if output directory is writable
-      try {
-        await fs.access(outputDir, fs.constants.W_OK);
-      } catch (error) {
-        logger.error(`❌ Error: Output directory is not writable: ${outputDir}`);
-        logger.info('💡 Suggestions:');
-        logger.info(`   - Check directory permissions`);
-        logger.info(`   - Ensure you have write access to: ${outputDir}`);
-        process.exit(1);
-      }
-
-      // Validate format
-      const format = options.format.toLowerCase();
-      if (!['pdf', 'html'].includes(format)) {
-        logger.error(`❌ Error: Invalid format "${options.format}"`);
-        logger.info('💡 Valid formats are:');
-        logger.info('   - pdf (Portable Document Format)');
-        logger.info('   - html (HyperText Markup Language)');
-        logger.info(`   Example: --format pdf`);
-        process.exit(1);
-      }
+      await requireWritableDir(path.dirname(path.resolve(output)), false);
+      const format = requireFormat(options.format);
 
       logger.info('Starting resume generation...');
+      const result = await generateResumeFromFile(input, output, { format, validate: options.validate });
 
-      const result = await generateResumeFromFile(
-        options.input,
-        options.output,
-        {
-          format: options.format.toLowerCase() as 'pdf' | 'html',
-          validate: options.validate,
-        }
-      );
-
-      // Display results
-      logger.success(`\n✅ Resume generated successfully!`);
+      logger.success('\n✅ Resume generated successfully!');
       logger.info(`   Output: ${result.outputPath}`);
       logger.info(`   Format: ${result.format.toUpperCase()}`);
       logger.info(`   Template: ${result.template}`);
       logger.info(`   Size: ${(result.fileSize / 1024).toFixed(2)} KB`);
 
-      // Display ATS validation results if enabled
       if (result.atsValidation) {
-        logger.info(`\n📊 ATS Validation Results:`);
-        logger.info(`   Score: ${result.atsValidation.score}/100`);
-        logger.info(`   Status: ${result.atsValidation.isCompliant ? '✅ Compliant' : '⚠️  Needs Improvement'}`);
-
-        if (result.atsValidation.errors.length > 0) {
-          logger.warn(`\n   Errors (${result.atsValidation.errors.length}):`);
-          result.atsValidation.errors.forEach((error) => {
-            logger.warn(`   - ${error}`);
-          });
-        }
-
-        if (result.atsValidation.warnings.length > 0) {
-          logger.warn(`\n   Warnings (${result.atsValidation.warnings.length}):`);
-          result.atsValidation.warnings.forEach((warning) => {
-            logger.warn(`   - ${warning}`);
-          });
-        }
+        printAtsValidation(result.atsValidation, logger.warn.bind(logger));
       }
-
-      // Display warnings
       if (result.warnings.length > 0) {
-        logger.warn(`\n⚠️  Warnings:`);
-        result.warnings.forEach((warning) => {
-          logger.warn(`   - ${warning}`);
-        });
+        logger.warn('\n⚠️  Warnings:');
+        result.warnings.forEach(warning => logger.warn(`   - ${warning}`));
       }
+    })
+  );
 
-      process.exit(0);
-    } catch (error) {
-      // Import error types for type checking
-      const {
-        FileNotFoundError,
-        InvalidJsonError,
-        ResumeValidationError,
-        MissingRequiredFieldError,
-      } = await import('@utils/resumeParser');
-      const { PdfGenerationError } = await import('@utils/pdfGenerator');
+function printAtsValidation(
+  validation: { score: number; isCompliant: boolean; errors: string[]; warnings: string[] },
+  logError: (message: string) => void
+): void {
+  logger.info('\n📊 ATS Validation Results:');
+  logger.info(`   Score: ${validation.score}/100`);
+  logger.info(`   Status: ${validation.isCompliant ? '✅ Compliant' : '⚠️  Needs Improvement'}`);
 
-      if (error instanceof FileNotFoundError) {
-        logger.error(`\n❌ ${error.message}`);
-        logger.info('💡 Suggestions:');
-        logger.info('   - Check if the file path is correct');
-      } else if (error instanceof InvalidJsonError) {
-        logger.error(`\n❌ ${error.message}`);
-        logger.info('💡 Suggestions:');
-        logger.info('   - Validate your JSON syntax using a JSON validator');
-        logger.info('   - Check for missing commas, brackets, or quotes');
-        logger.info('   - Ensure all strings are properly escaped');
-      } else if (error instanceof ResumeValidationError) {
-        logger.error(`\n❌ ${error.message}`);
-        if (error.errors.length > 0) {
-          logger.info('\n   Validation errors:');
-          error.errors.forEach((err) => {
-            logger.error(`   - ${err}`);
-          });
-        }
-        logger.info('\n💡 Suggestions:');
-        logger.info('   - Ensure all required fields are present in your resume.json');
-        logger.info('   - Check the resume schema documentation');
-        logger.info('   - Run with --validate to see detailed validation results');
-      } else if (error instanceof MissingRequiredFieldError) {
-        logger.error(`\n❌ ${error.message}`);
-        logger.info('💡 Tip: Check your resume.json file and ensure all required fields are included');
-      } else if (error instanceof PdfGenerationError) {
-        logger.error(`\n❌ ${error.message}`);
-        logger.info('💡 Suggestions:');
-        logger.info('   - Ensure Puppeteer dependencies are installed correctly');
-        logger.info('   - Check if you have sufficient disk space');
-        logger.info('   - Try generating HTML format instead: --format html');
-        if (error.originalError) {
-          logger.info(`   - Original error: ${error.originalError.message}`);
-        }
-      } else if (error instanceof Error) {
-        logger.error(`\n❌ Error: ${error.message}`);
-        if (logger.isVerbose()) {
-          logger.error(`\nStack trace:\n${error.stack}`);
-        } else {
-          logger.info('💡 Tip: Use --verbose flag to see detailed error information');
-        }
-      } else {
-        logger.error(`\n❌ Unknown error occurred`);
-        if (logger.isVerbose()) {
-          logger.error(String(error));
-        } else {
-          logger.info('💡 Tip: Use --verbose flag to see detailed error information');
-        }
-      }
-      process.exit(1);
-    }
-  });
+  if (validation.errors.length > 0) {
+    logError(`\n   Errors (${validation.errors.length}):`);
+    validation.errors.forEach(error => logError(`   - ${error}`));
+  }
+  if (validation.warnings.length > 0) {
+    logger.warn(`\n   Warnings (${validation.warnings.length}):`);
+    validation.warnings.forEach(warning => logger.warn(`   - ${warning}`));
+  }
+}
 
-// Validate resume command
+// ---------------------------------------------------------------------------
+// validate
+// ---------------------------------------------------------------------------
+
+interface ValidateOptions {
+  input?: string;
+  verbose: boolean;
+}
+
 program
   .command('validate')
   .description('Validate a resume JSON file for ATS compliance')
   .option('-i, --input <path>', 'Path to resume.json file (required)')
   .option('-v, --verbose', 'Enable verbose logging', false)
   .action(async (options: ValidateOptions) => {
+    // Exit code reflects compliance, so this command manages its own exit
     try {
-      // Set verbose mode if requested
       if (options.verbose) {
         logger.setVerbose(true);
       }
 
-      if (!options.input) {
-        logger.error('❌ Error: --input is required');
-        logger.info('💡 Tip: Use --input <path> to specify the resume JSON file');
-        logger.info('   Example: --input examples/mock-resume.json');
-        program.help();
-        process.exit(1);
-      }
-
-      // Validate input file
-      const inputPath = path.resolve(options.input);
-      const inputExists = await fs.pathExists(inputPath);
-      if (!inputExists) {
-        logger.error(`❌ Error: Input file not found: ${inputPath}`);
-        logger.info('💡 Suggestions:');
-        logger.info(`   - Check if the file path is correct`);
-        logger.info(`   - Ensure the file exists at: ${inputPath}`);
-        logger.info(`   - Use an absolute path or a path relative to the current directory`);
-        process.exit(1);
-      }
-
-      // Check if input is a file (not a directory)
-      const inputStats = await fs.stat(inputPath);
-      if (!inputStats.isFile()) {
-        logger.error(`❌ Error: Input path is not a file: ${inputPath}`);
-        logger.info('💡 Tip: The --input option must point to a JSON file, not a directory');
-        process.exit(1);
-      }
+      const input = requireOption(options.input, '--input', 'the resume JSON file', 'examples/mock-resume.json');
+      await requireFile(input, 'Input file');
 
       const { parseResume } = await import('@utils/resumeParser');
       const { validateAtsCompliance } = await import('@services/atsValidator');
 
       logger.info('Validating resume...');
-
-      const resume = await parseResume({
-        resumePath: options.input,
-        validate: true,
-      });
-
+      const resume = await parseResume({ resumePath: input, validate: true });
       const validation = validateAtsCompliance(resume);
 
-      // Display results
-      logger.info(`\n📊 ATS Validation Results:`);
-      logger.info(`   Score: ${validation.score}/100`);
-      logger.info(`   Status: ${validation.isCompliant ? '✅ Compliant' : '⚠️  Needs Improvement'}`);
-
-      if (validation.errors.length > 0) {
-        logger.error(`\n   Errors (${validation.errors.length}):`);
-        validation.errors.forEach((error) => {
-          logger.error(`   - ${error}`);
-        });
-      }
-
-      if (validation.warnings.length > 0) {
-        logger.warn(`\n   Warnings (${validation.warnings.length}):`);
-        validation.warnings.forEach((warning) => {
-          logger.warn(`   - ${warning}`);
-        });
-      }
-
+      printAtsValidation(validation, logger.error.bind(logger));
       if (validation.errors.length === 0 && validation.warnings.length === 0) {
         logger.success('\n✅ No issues found!');
       }
 
       process.exit(validation.isCompliant ? 0 : 1);
     } catch (error) {
-      // Import error types for type checking
-      const {
-        FileNotFoundError,
-        InvalidJsonError,
-        ResumeValidationError,
-        MissingRequiredFieldError,
-      } = await import('@utils/resumeParser');
-
-      if (error instanceof FileNotFoundError) {
-        logger.error(`\n❌ ${error.message}`);
-        logger.info('💡 Suggestions:');
-        logger.info('   - Check if the file path is correct');
-        logger.info('   - Ensure the file exists at the specified location');
-        logger.info('   - Use an absolute path or a path relative to the current directory');
-      } else if (error instanceof InvalidJsonError) {
-        logger.error(`\n❌ ${error.message}`);
-        logger.info('💡 Suggestions:');
-        logger.info('   - Validate your JSON syntax using a JSON validator');
-        logger.info('   - Check for missing commas, brackets, or quotes');
-        logger.info('   - Ensure all strings are properly escaped');
-      } else if (error instanceof ResumeValidationError) {
-        logger.error(`\n❌ ${error.message}`);
-        if (error.errors.length > 0) {
-          logger.info('\n   Validation errors:');
-          error.errors.forEach((err) => {
-            logger.error(`   - ${err}`);
-          });
-        }
-        logger.info('\n💡 Suggestions:');
-        logger.info('   - Ensure all required fields are present in your resume.json');
-        logger.info('   - Check the resume schema documentation');
-      } else if (error instanceof MissingRequiredFieldError) {
-        logger.error(`\n❌ ${error.message}`);
-        logger.info('💡 Tip: Check your resume.json file and ensure all required fields are included');
-      } else if (error instanceof Error) {
-        logger.error(`\n❌ Error: ${error.message}`);
-        if (logger.isVerbose()) {
-          logger.error(`\nStack trace:\n${error.stack}`);
-        } else {
-          logger.info('💡 Tip: Use --verbose flag to see detailed error information');
-        }
-      } else {
-        logger.error(`\n❌ Unknown error occurred`);
-        if (logger.isVerbose()) {
-          logger.error(String(error));
-        } else {
-          logger.info('💡 Tip: Use --verbose flag to see detailed error information');
-        }
-      }
+      await reportError(error);
       process.exit(1);
     }
   });
 
-// Enhance resume command
+// ---------------------------------------------------------------------------
+// enhanceResume
+// ---------------------------------------------------------------------------
+
+interface EnhanceOptions {
+  input?: string;
+  job?: string;
+  output: string;
+  format: string;
+  verbose: boolean;
+}
+
 program
   .command('enhanceResume')
   .description('Enhance a resume based on a job description using AI')
@@ -395,97 +298,23 @@ program
   .option('-o, --output <path>', 'Output directory for enhanced files', './output')
   .option('-f, --format <format>', 'Output format (pdf, html)', 'pdf')
   .option('-v, --verbose', 'Enable verbose logging', false)
-  .action(async (options: EnhanceOptions) => {
-    try {
-      // Set verbose mode if requested
-      if (options.verbose) {
-        logger.setVerbose(true);
-      }
+  .action(
+    runCommand(async (options: EnhanceOptions) => {
+      const input = requireOption(options.input, '--input', 'the resume JSON file', 'examples/mock-resume.json');
+      const job = requireOption(options.job, '--job', 'the job description file', 'examples/mock-job-description.txt');
 
-      // Validate required options
-      if (!options.input) {
-        logger.error('❌ Error: --input is required');
-        logger.info('💡 Tip: Use --input <path> to specify the resume JSON file');
-        logger.info('   Example: --input examples/mock-resume.json');
-        program.help();
-        process.exit(1);
-      }
-
-      if (!options.job) {
-        logger.error('❌ Error: --job is required');
-        logger.info('💡 Tip: Use --job <path> to specify the job description file');
-        logger.info('   Example: --job examples/mock-job-description.txt');
-        program.help();
-        process.exit(1);
-      }
-
-      // Validate input file
-      const inputPath = path.resolve(options.input);
-      const inputExists = await fs.pathExists(inputPath);
-      if (!inputExists) {
-        logger.error(`❌ Error: Input file not found: ${inputPath}`);
-        logger.info('💡 Suggestions:');
-        logger.info(`   - Check if the file path is correct`);
-        logger.info(`   - Ensure the file exists at: ${inputPath}`);
-        process.exit(1);
-      }
-
-      const inputStats = await fs.stat(inputPath);
-      if (!inputStats.isFile()) {
-        logger.error(`❌ Error: Input path is not a file: ${inputPath}`);
-        process.exit(1);
-      }
-
-      // Validate job description file
-      const jobPath = path.resolve(options.job);
-      const jobExists = await fs.pathExists(jobPath);
-      if (!jobExists) {
-        logger.error(`❌ Error: Job description file not found: ${jobPath}`);
-        logger.info('💡 Suggestions:');
-        logger.info(`   - Check if the file path is correct`);
-        logger.info(`   - Ensure the file exists at: ${jobPath}`);
-        process.exit(1);
-      }
-
-      const jobStats = await fs.stat(jobPath);
-      if (!jobStats.isFile()) {
-        logger.error(`❌ Error: Job description path is not a file: ${jobPath}`);
-        process.exit(1);
-      }
-
-      // Validate output directory
-      const outputDir = path.resolve(options.output);
-      try {
-        await fs.ensureDir(outputDir);
-        await fs.access(outputDir, fs.constants.W_OK);
-      } catch (error) {
-        logger.error(`❌ Error: Cannot write to output directory: ${outputDir}`);
-        logger.info('💡 Suggestions:');
-        logger.info(`   - Check directory permissions`);
-        logger.info(`   - Ensure you have write access to: ${outputDir}`);
-        process.exit(1);
-      }
-
-      // Validate format
-      const format = options.format.toLowerCase();
-      if (!['pdf', 'html'].includes(format)) {
-        logger.error(`❌ Error: Invalid format "${options.format}"`);
-        logger.info('💡 Valid formats are: pdf, html');
-        process.exit(1);
-      }
+      const inputPath = await requireFile(input, 'Input file');
+      const jobPath = await requireFile(job, 'Job description file');
+      const outputDir = await requireWritableDir(options.output, true);
+      const format = requireFormat(options.format);
 
       logger.info('🚀 Starting resume enhancement...\n');
 
-      // Step 1: Load and parse resume
       logger.info('📄 Step 1: Loading resume...');
       const { parseResume } = await import('@utils/resumeParser');
-      const resume = await parseResume({
-        resumePath: options.input,
-        validate: true,
-      });
+      const resume = await parseResume({ resumePath: input, validate: true });
       logger.success('   ✅ Resume loaded successfully');
 
-      // Step 2: Load job description
       logger.info('\n📋 Step 2: Loading job description...');
       const jobDescription = await fs.readFile(jobPath, 'utf8');
       if (!jobDescription.trim()) {
@@ -494,12 +323,10 @@ program
       }
       logger.success('   ✅ Job description loaded successfully');
 
-      // Step 3: Initialize AI client
       logger.info('\n🤖 Step 3: Initializing AI client...');
-
       const { loadAIConfig } = await import('@services/ai/config');
-      const aiConfig = await loadAIConfig();
-      if (!aiConfig?.apiKey) {
+      const aiConfig = loadAIConfig();
+      if (!aiConfig) {
         logger.error('❌ Error: AI API key not configured');
         logger.info('💡 Set AI_API_KEY (and optionally AI_PROVIDER, AI_MODEL) in your .env file');
         process.exit(1);
@@ -513,168 +340,71 @@ program
         timeout: AI_TIMEOUT_MS,
         maxRetries: AI_MAX_RETRIES,
       });
-
       logger.success('   ✅ AI client initialized');
       logger.info(`   🔌 Provider: ${aiConfig.provider}`);
       logger.info(`   📊 Model: ${aiConfig.model}`);
 
-      // Enhance resume using AI
       logger.info('\n🤖 Step 4: Enhancing resume with AI...');
       const { enhanceResume } = await import('@services/aiResumeEnhancementService');
-
-      const enhancementResult = await enhanceResume({
-        resume,
-        jobDescription,
-        aiClient,
-      });
+      const result = await enhanceResume({ resume, jobDescription, aiClient });
       logger.success('   ✅ Resume enhanced successfully');
-      const { required } = enhancementResult.keywordCoverage;
+      const { required } = result.keywordCoverage;
       if (required.total > 0) {
         logger.info(`   🎯 Required skills mentioned: ${required.before}/${required.total} → ${required.after}/${required.total}`);
       }
-      logger.info(`   📊 ATS formatting score: ${enhancementResult.atsScore.before} → ${enhancementResult.atsScore.after}`);
-      logger.info(`   📝 Changes: ${enhancementResult.improvements.length} improvements made`);
+      logger.info(`   📊 ATS formatting score: ${result.atsScore.before} → ${result.atsScore.after}`);
+      logger.info(`   📝 Changes: ${result.improvements.length} improvements made`);
 
-      // Step 5: Generate enhanced JSON
+      const baseName = `${path.basename(inputPath, path.extname(inputPath))}-enhanced`;
+      const writeOptions = { outputDir: options.output, baseName };
+
       logger.info('\n📦 Step 5: Generating enhanced resume JSON...');
-      const { generateAndWriteEnhancedResume } = await import('@services/enhancedResumeGenerator');
-      const baseName = path.basename(inputPath, path.extname(inputPath));
-      const jsonPath = await generateAndWriteEnhancedResume(enhancementResult, {
-        outputDir: options.output,
-        baseName: `${baseName}-enhanced`,
-      });
+      const { generateAndWriteEnhancedResume, generateEnhancedResumeOutput } = await import('@services/enhancedResumeGenerator');
+      const jsonPath = await generateAndWriteEnhancedResume(result, writeOptions);
       logger.success(`   ✅ Enhanced JSON written: ${jsonPath}`);
 
-      // Step 6: Generate PDF
       logger.info(`\n📄 Step 6: Generating ${format.toUpperCase()}...`);
       const { generateResumeFromObject } = await import('@services/resumeGenerator');
-      const pdfPath = path.join(outputDir, `${baseName}-enhanced.${format}`);
       const pdfResult = await generateResumeFromObject(
-        enhancementResult.enhancedResume,
-        pdfPath,
-        {
-          format: format as 'pdf' | 'html',
-          validate: false,
-        }
+        result.enhancedResume,
+        path.join(outputDir, `${baseName}.${format}`),
+        { format, validate: false }
       );
       logger.success(`   ✅ ${format.toUpperCase()} generated: ${pdfResult.outputPath}`);
 
-      // Step 7: Generate Markdown report
       logger.info('\n📝 Step 7: Generating Markdown report...');
-      const { generateEnhancedResumeOutput } = await import('@services/enhancedResumeGenerator');
       const { generateAndWriteMarkdownReport } = await import('@services/mdGenerator');
-      const enhancedOutput = generateEnhancedResumeOutput(enhancementResult, {
-        outputDir: options.output,
-        baseName: `${baseName}-enhanced`,
-      });
-      const mdPath = path.join(outputDir, `${baseName}-enhanced.md`);
-      await generateAndWriteMarkdownReport(enhancedOutput, mdPath);
+      const mdPath = path.join(outputDir, `${baseName}.md`);
+      await generateAndWriteMarkdownReport(generateEnhancedResumeOutput(result, writeOptions), mdPath);
       logger.success(`   ✅ Markdown report written: ${mdPath}`);
 
-      // Display summary
       logger.success('\n✅ Resume enhancement completed successfully!\n');
       logger.info('📁 Generated files:');
       logger.info(`   📄 Enhanced JSON: ${jsonPath}`);
       logger.info(`   📄 ${format.toUpperCase()}: ${pdfResult.outputPath}`);
       logger.info(`   📄 Markdown Report: ${mdPath}`);
       logger.info('\n📊 Enhancement Summary:');
-      const coverage = enhancementResult.keywordCoverage.required;
-      if (coverage.total > 0) {
-        logger.info(`   Required Skills Mentioned: ${coverage.before}/${coverage.total} → ${coverage.after}/${coverage.total}`);
-        if (coverage.newlyCovered.length > 0) {
-          logger.warn(`   Newly mentioned (confirm you have these): ${coverage.newlyCovered.join(', ')}`);
+      if (required.total > 0) {
+        logger.info(`   Required Skills Mentioned: ${required.before}/${required.total} → ${required.after}/${required.total}`);
+        if (required.newlyCovered.length > 0) {
+          logger.warn(`   Newly mentioned (confirm you have these): ${required.newlyCovered.join(', ')}`);
         }
       }
-      logger.info(`   Total Changes: ${enhancementResult.improvements.length}`);
-      logger.info(`   Suggestions: ${enhancementResult.recommendations.length}`);
-      if (enhancementResult.missingSkills.length > 0) {
-        logger.warn(`\n   Missing Skills: ${enhancementResult.missingSkills.slice(0, 5).join(', ')}${enhancementResult.missingSkills.length > 5 ? '...' : ''}`);
+      logger.info(`   Total Changes: ${result.improvements.length}`);
+      logger.info(`   Suggestions: ${result.recommendations.length}`);
+      if (result.missingSkills.length > 0) {
+        const shown = result.missingSkills.slice(0, 5).join(', ');
+        logger.warn(`\n   Missing Skills: ${shown}${result.missingSkills.length > 5 ? '...' : ''}`);
       }
-
       logger.info(`\n🤖 AI Client: ${aiConfig.provider}`);
       logger.info(`   Model: ${aiConfig.model}`);
+    })
+  );
 
-      process.exit(0);
-    } catch (error) {
-      // Import error types for type checking
-      const {
-        FileNotFoundError,
-        InvalidJsonError,
-        ResumeValidationError,
-        MissingRequiredFieldError,
-      } = await import('@utils/resumeParser');
-      const { PdfGenerationError } = await import('@utils/pdfGenerator');
-      const { JsonWriteError } = await import('@services/enhancedResumeGenerator');
-      const { MarkdownWriteError } = await import('@services/mdGenerator');
-      const { AIProviderError, RateLimitError, NetworkError, TimeoutError } = await import('@services/ai/errors');
+// ---------------------------------------------------------------------------
+// init
+// ---------------------------------------------------------------------------
 
-      if (error instanceof FileNotFoundError) {
-        logger.error(`\n❌ ${error.message}`);
-        logger.info('💡 Suggestions:');
-        logger.info('   - Check if the file path is correct');
-        logger.info('   - Ensure all referenced files exist');
-      } else if (error instanceof InvalidJsonError) {
-        logger.error(`\n❌ ${error.message}`);
-        logger.info('💡 Suggestions:');
-        logger.info('   - Validate your JSON syntax using a JSON validator');
-        logger.info('   - Check for missing commas, brackets, or quotes');
-      } else if (error instanceof ResumeValidationError) {
-        logger.error(`\n❌ ${error.message}`);
-        if (error.errors.length > 0) {
-          logger.info('\n   Validation errors:');
-          error.errors.forEach((err) => {
-            logger.error(`   - ${err}`);
-          });
-        }
-      } else if (error instanceof MissingRequiredFieldError) {
-        logger.error(`\n❌ ${error.message}`);
-      } else if (error instanceof PdfGenerationError) {
-        logger.error(`\n❌ ${error.message}`);
-        logger.info('💡 Suggestions:');
-        logger.info('   - Ensure Puppeteer dependencies are installed correctly');
-        logger.info('   - Try generating HTML format instead: --format html');
-      } else if (error instanceof JsonWriteError || error instanceof MarkdownWriteError) {
-        logger.error(`\n❌ ${error.message}`);
-        logger.info('💡 Suggestions:');
-        logger.info('   - Check output directory permissions');
-        logger.info('   - Ensure you have write access to the output directory');
-      } else if (error instanceof AIProviderError) {
-        logger.error(`\n❌ AI Provider Error: ${error.message}`);
-        if (error instanceof RateLimitError) {
-          logger.info('💡 Rate limit exceeded. Please wait before retrying.');
-          if (error.retryAfter) {
-            logger.info(`   Retry after: ${error.retryAfter} seconds`);
-          }
-        } else if (error instanceof NetworkError) {
-          logger.info('💡 Network error. Please check your internet connection.');
-        } else if (error instanceof TimeoutError) {
-          logger.info('💡 Request timeout. The model took too long to respond.');
-        } else {
-          logger.info('💡 Suggestions:');
-          logger.info('   - Check your API key is valid');
-          logger.info('   - Verify your internet connection');
-          logger.info('   - Try again later if the service is temporarily unavailable');
-        }
-      } else if (error instanceof Error) {
-        logger.error(`\n❌ Error: ${error.message}`);
-        if (logger.isVerbose()) {
-          logger.error(`\nStack trace:\n${error.stack}`);
-        } else {
-          logger.info('💡 Tip: Use --verbose flag to see detailed error information');
-        }
-      } else {
-        logger.error(`\n❌ Unknown error occurred`);
-        if (logger.isVerbose()) {
-          logger.error(String(error));
-        } else {
-          logger.info('💡 Tip: Use --verbose flag to see detailed error information');
-        }
-      }
-      process.exit(1);
-    }
-  });
-
-// Init command: write a starter resume JSON
 interface InitOptions {
   output: string;
   force: boolean;
@@ -709,7 +439,6 @@ program
     }
   });
 
-// Parse command line arguments
 if (require.main === module) {
   program.parse();
 }
