@@ -10,7 +10,7 @@ import {
   RateLimitError,
   TimeoutError,
 } from '../../../src/services/ai/provider.types';
-import type { AIRequest, ReviewRequest } from '../../../src/services/ai/ai.types';
+import type { ReviewRequest } from '../../../src/services/ai/ai.types';
 import type { Resume } from '../../../src/types/resume.types';
 import type { ParsedJobDescription } from '../../../src/types/job.types';
 import { generateText, APICallError, RetryError } from 'ai';
@@ -136,95 +136,69 @@ describe('createAISdkResumeClient', () => {
     );
   });
 
-  it('generates a modify response with AI SDK structured output', async () => {
-    const reviewResult = {
-      strengths: ['Clear experience'],
-      weaknesses: ['Missing React'],
-      opportunities: ['Add React context'],
-      prioritizedActions: [],
-    };
+  const reviewResult = {
+    strengths: ['Clear experience'],
+    weaknesses: ['Missing React'],
+    opportunities: ['Add React context'],
+    prioritizedActions: [
+      { type: 'enhance' as const, section: 'experience[0]', priority: 'high' as const, reason: 'Clarify' },
+    ],
+  };
 
-    const enhancedResume: Resume = {
-      ...resume,
-      experience: [
-        {
-          ...resume.experience[0]!,
-          bulletPoints: ['Built React web applications'],
-        },
-      ],
-    };
+  const usage = { inputTokens: 120, outputTokens: 80, totalTokens: 200 };
 
+  it('applies the returned edits to the original resume', async () => {
     mockGenerateText.mockResolvedValueOnce({
       output: {
-        enhancedResume,
-        improvements: [
+        changes: [
           {
-            type: 'bulletPoint',
-            section: 'experience[0].bulletPoints[0]',
-            original: 'Built web applications',
-            suggested: 'Built React web applications',
-            reason: 'Align with required skill',
+            op: 'replace',
+            path: 'experience[0].bulletPoints[0]',
+            value: 'Built web applications for customers',
+            reason: 'Clearer scope',
           },
         ],
-        reasoning: 'Added truthful keyword context.',
+        reasoning: 'Reworded one bullet.',
       },
-      totalUsage: {
-        inputTokens: 120,
-        outputTokens: 80,
-        totalTokens: 200,
-      },
+      totalUsage: usage,
     } as Awaited<ReturnType<typeof generateText>>);
 
-    const generator = createAISdkResumeClient({
-      model: 'google/gemini-3-flash',
-    });
+    const generator = createAISdkResumeClient({ model: 'google/gemini-3-flash' });
+    const response = await generator.modifyResume({ resume, jobInfo, reviewResult });
 
-    const request: AIRequest = { resume, jobInfo, reviewResult };
-    const response = await generator.modifyResume(request);
-
-    expect(response.enhancedResume.experience[0]?.bulletPoints[0]).toBe(
-      'Built React web applications'
-    );
-    expect(response.improvements).toHaveLength(1);
+    expect(response.enhancedResume.experience[0]?.bulletPoints[0]).toBe('Built web applications for customers');
+    expect(response.enhancedResume.personalInfo).toEqual(resume.personalInfo);
+    expect(resume.experience[0]?.bulletPoints[0]).toBe('Built web applications');
+    expect(response.improvements).toEqual([
+      { type: 'bulletPoint', section: 'experience[0].bulletPoints[0]', reason: 'Clearer scope' },
+    ]);
     expect(response.tokensUsed).toBe(200);
     expect(mockGenerateText).toHaveBeenCalledWith(
       expect.objectContaining({
         system: expect.stringContaining('expert resume writer'),
-        prompt: expect.stringContaining('REVIEW FINDINGS'),
+        prompt: expect.stringContaining('EDITABLE ITEMS'),
         output: expect.any(Object),
       })
     );
   });
 
-  it('rejects modify output when enhancedResume is not a complete resume', async () => {
-    const reviewResult = {
-      strengths: ['Clear experience'],
-      weaknesses: ['Missing React'],
-      opportunities: ['Add React context'],
-      prioritizedActions: [],
-    };
-
+  it('discards edits outside the review actions or addressing nothing real', async () => {
     mockGenerateText.mockResolvedValueOnce({
       output: {
-        enhancedResume: {
-          summary: 'React engineer',
-        },
-        improvements: [],
+        changes: [
+          { op: 'replace', path: 'summary', value: 'New summary', reason: 'not asked for' },
+          { op: 'replace', path: 'experience[0].role', value: 'CTO', reason: 'promotion' },
+          { op: 'replace', path: 'experience[5].bulletPoints[0]', value: 'x', reason: 'bad index' },
+        ],
       },
-      totalUsage: {
-        inputTokens: 120,
-        outputTokens: 80,
-        totalTokens: 200,
-      },
+      totalUsage: usage,
     } as Awaited<ReturnType<typeof generateText>>);
 
-    const generator = createAISdkResumeClient({
-      model: 'google/gemini-3-flash',
-    });
+    const generator = createAISdkResumeClient({ model: 'google/gemini-3-flash' });
+    const response = await generator.modifyResume({ resume, jobInfo, reviewResult });
 
-    await expect(
-      generator.modifyResume({ resume, jobInfo, reviewResult })
-    ).rejects.toThrow('AI SDK modify response did not include a complete enhanced resume');
+    expect(response.enhancedResume).toEqual(resume);
+    expect(response.improvements).toEqual([]);
   });
 
   it('requires a review result before modify generation', async () => {

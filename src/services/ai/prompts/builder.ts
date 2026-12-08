@@ -4,6 +4,7 @@
  */
 
 import type { PromptContext } from './types';
+import { listEditableItems } from '@services/ai/resumePatch';
 import { loadPromptTemplateText, renderPromptTemplate } from './templateLoader';
 
 export interface PromptMessages {
@@ -30,6 +31,7 @@ export function buildModifyPromptMessages(context: PromptContext): PromptMessage
     system: `${loadPromptTemplateText('modify.system.md')}\n`,
     prompt: `${renderPromptTemplate(loadPromptTemplateText('modify.prompt.md'), {
       resumeJson: JSON.stringify(context.resume, null, 2),
+      editableItems: listEditableItems(context.resume),
       jobInfoJson: JSON.stringify(context.jobInfo, null, 2),
       reviewResultJson: JSON.stringify(context.reviewResult, null, 2),
       validationFeedbackSection: renderValidationFeedback(context.validationFeedback),

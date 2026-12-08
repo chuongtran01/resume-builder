@@ -24,6 +24,8 @@ import {
   buildParseJobPromptMessages,
 } from '@services/ai/prompts';
 import { groundParsedJob } from '@services/ai/jobGrounding';
+import { applyResumePatch, allowedSectionsFromReview } from '@services/ai/resumePatch';
+import { logger } from '@utils/logger';
 import type { ParsedJobDescription } from '@resume-types/job.types';
 import {
   AIProviderError,
@@ -32,7 +34,6 @@ import {
   RateLimitError,
   TimeoutError,
 } from './provider.types';
-import { validateResume } from '@utils/resumeParser';
 
 const DEFAULT_PROVIDER_NAME = 'ai';
 
@@ -84,36 +85,16 @@ const reviewResponseSchema = z.object({
   reviewResult: reviewResultSchema,
 });
 
-const improvementSchema = z.object({
-  type: z.enum(['bulletPoint', 'summary', 'skill', 'keyword']),
-  section: z.string(),
+const resumeChangeSchema = z.object({
+  op: z.enum(['replace', 'add', 'reorder']),
+  path: z.string(),
+  value: z.string().optional(),
+  order: z.array(z.number()).optional(),
   reason: z.string(),
 });
 
-const personalInfoSchema = z.object({
-  name: z.string(),
-  email: z.string(),
-  phone: z.string(),
-  location: z.string(),
-}).passthrough();
-
-const experienceSchema = z.object({
-  company: z.string(),
-  role: z.string(),
-  startDate: z.string(),
-  endDate: z.string(),
-  location: z.string(),
-  bulletPoints: z.array(z.string()),
-}).passthrough();
-
-const resumeSchema = z.object({
-  personalInfo: personalInfoSchema,
-  experience: z.array(experienceSchema).min(1),
-}).passthrough();
-
 const modifyResponseSchema = z.object({
-  enhancedResume: resumeSchema,
-  improvements: z.array(improvementSchema).default([]),
+  changes: z.array(resumeChangeSchema).default([]),
   reasoning: z.string().optional(),
 });
 
@@ -210,21 +191,24 @@ export function createAISdkResumeClient(config: AISdkResumeGeneratorConfig): AIS
       throw toProviderError(error, config.timeout, providerName);
     });
 
-    const object = result.output;
+    const patch = applyResumePatch(
+      request.resume,
+      result.output.changes,
+      allowedSectionsFromReview(request.reviewResult.prioritizedActions)
+    );
 
-    const validationErrors = validateResume(object.enhancedResume);
-    if (validationErrors.length > 0) {
-      throw new InvalidResponseError(
-        'AI SDK modify response did not include a complete enhanced resume',
-        providerName,
-        { errors: validationErrors, response: object }
+    if (patch.rejected.length > 0) {
+      logger.warn(
+        `Rejected ${patch.rejected.length} AI edit(s): ${patch.rejected
+          .map(r => `${r.change.path} (${r.reason})`)
+          .join('; ')}`
       );
     }
 
     return {
-      enhancedResume: object.enhancedResume as AIResponse['enhancedResume'],
-      improvements: object.improvements,
-      reasoning: object.reasoning,
+      enhancedResume: patch.resume,
+      improvements: patch.notes,
+      reasoning: result.output.reasoning,
       tokensUsed: getTotalTokens(result.totalUsage),
       cost: 0,
     };
