@@ -1,286 +1,45 @@
-/**
- * Unit tests for Gemini configuration management.
- */
-
-import * as fs from 'fs-extra';
-import * as path from 'path';
-import * as os from 'os';
-import {
-  loadAIConfig,
-  validateAPIKey,
-  type AIConfig,
-} from '../../../src/services/ai/config';
+import { loadAIConfig } from '../../../src/services/ai/config';
 
 // Prevent loadAIConfig from reading the developer's real .env file
-jest.mock('dotenv', () => ({ config: jest.fn(() => ({ parsed: {} })) }));
+jest.mock('dotenv', () => ({ config: jest.fn() }));
 
-const ENV_NAMES = [
-  'AI_PROVIDER',
-  'AI_API_KEY',
-  'AI_MODEL',
-];
+const ENV_NAMES = ['AI_PROVIDER', 'AI_API_KEY', 'AI_MODEL'];
 
-describe('AI Configuration Management', () => {
-  let tempDir: string;
-  let configPath: string;
-
+describe('loadAIConfig', () => {
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gemini-config-test-'));
-    configPath = path.join(tempDir, 'gemini.config.json');
-
-    for (const name of ENV_NAMES) {
-      delete process.env[name];
-    }
+    ENV_NAMES.forEach(name => delete process.env[name]);
   });
 
-  afterEach(() => {
-    if (fs.existsSync(tempDir)) {
-      fs.removeSync(tempDir);
-    }
+  it('returns undefined when no API key is set', () => {
+    expect(loadAIConfig()).toBeUndefined();
+    process.env.AI_API_KEY = '   ';
+    expect(loadAIConfig()).toBeUndefined();
   });
 
-  describe('loadAIConfig', () => {
-    it('returns undefined when no configuration sources are available', async () => {
-      const config = await loadAIConfig({
-        loadFromEnv: false,
-        loadFromFile: false,
-      });
-
-      expect(config).toBeUndefined();
-    });
-
-    it('loads configuration from environment variables', async () => {
-      process.env.AI_API_KEY = 'test-api-key-123';
-      process.env.AI_MODEL = 'gemini-3.5-flash';
-
-      const config = await loadAIConfig({
-        loadFromFile: false,
-      });
-
-      expect(config?.apiKey).toBe('test-api-key-123');
-      expect(config?.model).toBe('gemini-3.5-flash');
-    });
-
-    it('accepts gemini-3.5-flash from environment variables', async () => {
-      process.env.AI_API_KEY = 'test-api-key-123';
-      process.env.AI_MODEL = 'gemini-3.5-flash';
-
-      const config = await loadAIConfig({
-        loadFromFile: false,
-      });
-
-      expect(config?.model).toBe('gemini-3.5-flash');
-    });
-
-    it('loads configuration from a flat JSON file', async () => {
-      const configContent: AIConfig = {
-        provider: 'google',
-        apiKey: 'file-api-key-456',
-        model: 'gemini-3.5-flash',
-      };
-
-      await fs.writeJSON(configPath, configContent);
-
-      const config = await loadAIConfig({
-        configPath,
-        loadFromEnv: false,
-      });
-
-      expect(config?.apiKey).toBe('file-api-key-456');
-      expect(config?.model).toBe('gemini-3.5-flash');
-    });
-
-    it('loads configuration from a legacy nested JSON file', async () => {
-      await fs.writeJSON(configPath, {
-        gemini: {
-          apiKey: 'nested-api-key',
-          model: 'gemini-3.1-pro',
-        },
-      });
-
-      const config = await loadAIConfig({
-        configPath,
-        loadFromEnv: false,
-      });
-
-      expect(config?.apiKey).toBe('nested-api-key');
-      expect(config?.model).toBe('gemini-3.1-pro');
-    });
-
-    it('resolves environment variable references in config files', async () => {
-      process.env.AI_API_KEY = 'env-resolved-key';
-
-      await fs.writeJSON(configPath, {
-        apiKey: '${AI_API_KEY}',
-        model: 'gemini-3.5-flash',
-      });
-
-      const config = await loadAIConfig({
-        configPath,
-        loadFromEnv: false,
-      });
-
-      expect(config?.apiKey).toBe('env-resolved-key');
-    });
-
-    it('throws if an environment variable reference is not set', async () => {
-      await fs.writeJSON(configPath, {
-        apiKey: '${MISSING_VAR}',
-        model: 'gemini-3.5-flash',
-      });
-
-      await expect(
-        loadAIConfig({
-          configPath,
-          loadFromEnv: false,
-        })
-      ).rejects.toThrow(/Environment variable.*MISSING_VAR/);
-    });
-
-    it('merges environment and file config with file taking precedence', async () => {
-      process.env.AI_API_KEY = 'env-key';
-      process.env.AI_MODEL = 'gemini-3.5-flash';
-
-      await fs.writeJSON(configPath, {
-        apiKey: 'file-key',
-        model: 'gemini-3.1-pro',
-      });
-
-      const config = await loadAIConfig({ configPath });
-
-      expect(config?.apiKey).toBe('file-key');
-      expect(config?.model).toBe('gemini-3.1-pro');
-    });
-
-    it('rejects unsupported providers', async () => {
-      process.env.AI_PROVIDER = 'mystery';
-      process.env.AI_API_KEY = 'test-key';
-
-      await expect(loadAIConfig({ loadFromFile: false })).rejects.toThrow(
-        /Unsupported AI provider: mystery/
-      );
-    });
-
-    it('validates the API key is required', async () => {
-      await fs.writeJSON(configPath, {
-        model: 'gemini-3.5-flash',
-      });
-
-      await expect(
-        loadAIConfig({
-          configPath,
-          loadFromEnv: false,
-        })
-      ).rejects.toThrow(/AI API key is required/);
-    });
-
-    it('handles missing config files gracefully', async () => {
-      const config = await loadAIConfig({
-        configPath: path.join(tempDir, 'nonexistent.json'),
-        loadFromEnv: false,
-      });
-
-      expect(config).toBeUndefined();
-    });
-
-    it('handles invalid JSON in config files gracefully', async () => {
-      await fs.writeFile(configPath, 'invalid json content');
-
-      const config = await loadAIConfig({
-        configPath,
-        loadFromEnv: false,
-      });
-
-      expect(config).toBeUndefined();
-    });
-
-    it('skips validation when validate is false', async () => {
-      await fs.writeJSON(configPath, {
-        model: 'invalid-model',
-      });
-
-      const config = await loadAIConfig({
-        configPath,
-        loadFromEnv: false,
-        validate: false,
-      });
-
-      expect(config?.model).toBe('invalid-model');
-    });
-
-    it('uses the provider default model when none is set', async () => {
-      process.env.AI_API_KEY = 'test-key';
-
-      const config = await loadAIConfig({
-        loadFromFile: false,
-      });
-
-      expect(config?.model).toBe('gemini-3.1-pro');
-    });
+  it('defaults to google and its default model', () => {
+    process.env.AI_API_KEY = 'key';
+    expect(loadAIConfig()).toEqual({ provider: 'google', apiKey: 'key', model: 'gemini-3.1-pro' });
   });
 
-  describe('validateAPIKey', () => {
-    it('validates API key format', () => {
-      expect(validateAPIKey('valid-api-key-12345')).toBe(true);
-      expect(validateAPIKey('')).toBe(false);
-      expect(validateAPIKey('short')).toBe(false);
-    });
+  it.each([
+    ['anthropic', 'claude-sonnet-5-5'],
+    ['openai', 'gpt-5'],
+  ])('selects %s with its default model', (provider, model) => {
+    process.env.AI_API_KEY = 'key';
+    process.env.AI_PROVIDER = provider;
+    expect(loadAIConfig()).toEqual({ provider, apiKey: 'key', model });
   });
 
-  describe('providers and environment variables', () => {
-    it('defaults to the google provider', async () => {
-      process.env.AI_API_KEY = 'key';
+  it('normalizes the provider name and honors AI_MODEL', () => {
+    process.env.AI_API_KEY = 'key';
+    process.env.AI_PROVIDER = ' OpenAI ';
+    process.env.AI_MODEL = 'gpt-5-mini';
+    expect(loadAIConfig()).toEqual({ provider: 'openai', apiKey: 'key', model: 'gpt-5-mini' });
+  });
 
-      const config = await loadAIConfig({ loadFromFile: false });
-
-      expect(config?.provider).toBe('google');
-      expect(config?.model).toBe('gemini-3.1-pro');
-    });
-
-    it('selects anthropic with its default model', async () => {
-      process.env.AI_PROVIDER = 'anthropic';
-      process.env.AI_API_KEY = 'key';
-
-      const config = await loadAIConfig({ loadFromFile: false });
-
-      expect(config?.provider).toBe('anthropic');
-      expect(config?.model).toBe('claude-sonnet-5-5');
-    });
-
-    it('selects openai with its default model', async () => {
-      process.env.AI_PROVIDER = 'openai';
-      process.env.AI_API_KEY = 'key';
-
-      const config = await loadAIConfig({ loadFromFile: false });
-
-      expect(config?.provider).toBe('openai');
-      expect(config?.model).toBe('gpt-5');
-    });
-
-    it('reads the generic AI_* variables', async () => {
-      process.env.AI_PROVIDER = 'Anthropic';
-      process.env.AI_API_KEY = 'key';
-      process.env.AI_MODEL = 'claude-haiku-5-5';
-
-      const config = await loadAIConfig({ loadFromFile: false });
-
-      expect(config).toEqual({
-        provider: 'anthropic',
-        apiKey: 'key',
-        model: 'claude-haiku-5-5',
-      });
-    });
-
-    it('lets the config file switch provider and drops the env model', async () => {
-      process.env.AI_API_KEY = 'env-key';
-      process.env.AI_MODEL = 'gemini-3.5-flash';
-      await fs.writeJSON(configPath, { provider: 'anthropic' });
-
-      const config = await loadAIConfig({ configPath });
-
-      expect(config?.provider).toBe('anthropic');
-      expect(config?.apiKey).toBe('env-key');
-      expect(config?.model).toBe('claude-sonnet-5-5');
-    });
+  it('rejects unsupported providers', () => {
+    process.env.AI_API_KEY = 'key';
+    process.env.AI_PROVIDER = 'mystery';
+    expect(() => loadAIConfig()).toThrow(/Unsupported AI provider: mystery/);
   });
 });
