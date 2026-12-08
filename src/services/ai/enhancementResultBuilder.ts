@@ -13,6 +13,7 @@ import type { Resume } from '@resume-types/resume.types';
 import type { ParsedJobDescription } from '@resume-types/job.types';
 import type { AIResponse } from './ai.types';
 import { validateAtsCompliance } from '@services/atsValidator';
+import { computeKeywordCoverage, isTermCovered } from '@services/ai/keywordCoverage';
 import { logger } from '@utils/logger';
 
 export function buildEnhancementResult(
@@ -28,7 +29,8 @@ export function buildEnhancementResult(
   const changes = trackChanges(originalResume, enhancedResume);
   const improvements = generateImprovements(changes, response.improvements);
   const keywordSuggestions = generateKeywordSuggestions(parsedJob, enhancedResume);
-  const missingSkills = identifyMissingSkills(parsedJob.requiredSkills, enhancedResume);
+  const keywordCoverage = computeKeywordCoverage(originalResume, enhancedResume, parsedJob);
+  const missingSkills = keywordCoverage.required.missing;
 
   const atsScoreBefore = validateAtsCompliance(originalResume).score;
   const atsScoreAfter = validateAtsCompliance(enhancedResume).score;
@@ -53,6 +55,7 @@ export function buildEnhancementResult(
     keywordSuggestions,
     missingSkills,
     atsScore,
+    keywordCoverage,
     recommendations,
   };
 }
@@ -232,15 +235,12 @@ export function generateKeywordSuggestions(
   const suggestions: KeywordSuggestion[] = [];
 
   for (const keyword of parsedJob.keywords) {
-    const resumeText = JSON.stringify(enhancedResume).toLowerCase();
-    const isPresent = resumeText.includes(keyword.toLowerCase());
-
-    if (!isPresent) {
+    if (!isTermCovered(keyword, enhancedResume)) {
       suggestions.push({
         keyword,
         category: 'technical',
         suggestedPlacement: ['bulletPoints', 'summary'],
-        importance: parsedJob.requiredSkills.includes(keyword) ? 'high' : 'medium',
+        importance: parsedJob.requiredSkills.some(r => r.toLowerCase() === keyword.toLowerCase()) ? 'high' : 'medium',
       });
     }
   }
@@ -249,17 +249,7 @@ export function generateKeywordSuggestions(
 }
 
 export function identifyMissingSkills(requiredSkills: string[], resume: Resume): string[] {
-  if (!requiredSkills || requiredSkills.length === 0) {
-    return [];
-  }
-
-  const resumeSkills = flattenSkills(resume.skills);
-  const resumeSkillsLower = resumeSkills.map(s => s.toLowerCase());
-
-  return requiredSkills.filter(skill => {
-    const skillLower = skill.toLowerCase();
-    return !resumeSkillsLower.some(rs => rs.includes(skillLower) || skillLower.includes(rs));
-  });
+  return (requiredSkills ?? []).filter(skill => !isTermCovered(skill, resume));
 }
 
 export function generateRecommendations(
@@ -294,16 +284,23 @@ export function generateRecommendations(
     }
   }
 
+  const coverage = computeKeywordCoverage(original, enhanced, parsedJob);
+  if (coverage.required.total > 0) {
+    recommendations.push(
+      `Required skills mentioned: ${coverage.required.before}/${coverage.required.total} → ${coverage.required.after}/${coverage.required.total}`
+    );
+  }
+  if (coverage.required.newlyCovered.length > 0) {
+    recommendations.push(
+      `Newly mentioned required skills (confirm you have them): ${coverage.required.newlyCovered.join(', ')}`
+    );
+  }
+
   const atsScoreBefore = validateAtsCompliance(original).score;
   const atsScoreAfter = validateAtsCompliance(enhanced).score;
-
-  if (atsScoreAfter > atsScoreBefore) {
+  if (atsScoreAfter < atsScoreBefore) {
     recommendations.push(
-      `ATS score improved from ${atsScoreBefore} to ${atsScoreAfter}`
-    );
-  } else if (atsScoreAfter < atsScoreBefore) {
-    recommendations.push(
-      `Warning: ATS score decreased from ${atsScoreBefore} to ${atsScoreAfter}. Review changes carefully.`
+      `Warning: ATS formatting score decreased from ${atsScoreBefore} to ${atsScoreAfter}. Review changes carefully.`
     );
   }
 

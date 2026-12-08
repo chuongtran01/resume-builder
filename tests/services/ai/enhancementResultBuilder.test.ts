@@ -127,7 +127,9 @@ describe('enhancementResultBuilder', () => {
         suggested: 'Built React web applications',
       }),
     ]);
-    expect(result.missingSkills).toEqual(['React']);
+    // React now appears in a bullet, so it is no longer a gap, and it is reported as newly covered
+    expect(result.missingSkills).toEqual([]);
+    expect(result.keywordCoverage.required.newlyCovered).toEqual(['React']);
     expect(result.atsScore).toEqual({ before: 70, after: 90, improvement: 20 });
     expect(result.recommendations).toContain('Improved keyword alignment.');
   });

@@ -8,7 +8,7 @@
 import type { ParsedJobDescription } from '@resume-types/job.types';
 import { logger } from '@utils/logger';
 
-function normalize(text: string): string {
+export function normalize(text: string): string {
   return text.toLowerCase().replace(/\s+/g, ' ');
 }
 

@@ -75,6 +75,30 @@ export interface AtsScore {
 }
 
 /**
+ * Coverage of one group of job skills by the resume
+ */
+export interface CoverageStat {
+  /** Number of skills the job lists in this group */
+  total: number;
+  /** Skills found in the original resume */
+  before: number;
+  /** Skills found in the enhanced resume */
+  after: number;
+  /** Skills that appear only in the enhanced resume (verify these are genuinely supported) */
+  newlyCovered: string[];
+  /** Skills the enhanced resume still does not mention (real gaps) */
+  missing: string[];
+}
+
+/**
+ * How well the resume covers the job's stated skills
+ */
+export interface KeywordCoverage {
+  required: CoverageStat;
+  preferred: CoverageStat;
+}
+
+/**
  * Enhancement result from AI service
  */
 export interface EnhancementResult {
@@ -88,8 +112,10 @@ export interface EnhancementResult {
   keywordSuggestions: KeywordSuggestion[];
   /** Missing skills detected */
   missingSkills: string[];
-  /** ATS score comparison */
+  /** ATS formatting/structure score (does not measure job match) */
   atsScore: AtsScore;
+  /** Job-match measure: which required/preferred skills the resume mentions */
+  keywordCoverage: KeywordCoverage;
   /** General recommendations */
   recommendations: string[];
 }

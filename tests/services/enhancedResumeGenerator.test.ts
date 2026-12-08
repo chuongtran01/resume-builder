@@ -108,6 +108,10 @@ describe('enhancedResumeGenerator', () => {
       after: 85,
       improvement: 10,
     },
+    keywordCoverage: {
+      required: { total: 2, before: 0, after: 0, newlyCovered: [], missing: ['Kubernetes', 'Docker'] },
+      preferred: { total: 0, before: 0, after: 0, newlyCovered: [], missing: [] },
+    },
     recommendations: [
       'Consider adding more job-relevant keywords',
       'Add a professional summary to improve ATS score',

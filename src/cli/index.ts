@@ -528,7 +528,11 @@ program
         aiClient,
       });
       logger.success('   ✅ Resume enhanced successfully');
-      logger.info(`   📊 ATS Score: ${enhancementResult.atsScore.before} → ${enhancementResult.atsScore.after} (+${enhancementResult.atsScore.improvement})`);
+      const { required } = enhancementResult.keywordCoverage;
+      if (required.total > 0) {
+        logger.info(`   🎯 Required skills mentioned: ${required.before}/${required.total} → ${required.after}/${required.total}`);
+      }
+      logger.info(`   📊 ATS formatting score: ${enhancementResult.atsScore.before} → ${enhancementResult.atsScore.after}`);
       logger.info(`   📝 Changes: ${enhancementResult.improvements.length} improvements made`);
 
       // Step 5: Generate enhanced JSON
@@ -574,7 +578,13 @@ program
       logger.info(`   📄 ${format.toUpperCase()}: ${pdfResult.outputPath}`);
       logger.info(`   📄 Markdown Report: ${mdPath}`);
       logger.info('\n📊 Enhancement Summary:');
-      logger.info(`   ATS Score Improvement: +${enhancementResult.atsScore.improvement} points`);
+      const coverage = enhancementResult.keywordCoverage.required;
+      if (coverage.total > 0) {
+        logger.info(`   Required Skills Mentioned: ${coverage.before}/${coverage.total} → ${coverage.after}/${coverage.total}`);
+        if (coverage.newlyCovered.length > 0) {
+          logger.warn(`   Newly mentioned (confirm you have these): ${coverage.newlyCovered.join(', ')}`);
+        }
+      }
       logger.info(`   Total Changes: ${enhancementResult.improvements.length}`);
       logger.info(`   Suggestions: ${enhancementResult.recommendations.length}`);
       if (enhancementResult.missingSkills.length > 0) {
