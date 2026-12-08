@@ -39,7 +39,7 @@ const DEFAULT_PROVIDER_NAME = 'ai';
 
 type GenerateText = typeof aiGenerateText;
 
-export interface AISdkResumeGeneratorConfig {
+export interface AIClientConfig {
   model: LanguageModel;
   /** Provider label used in error messages (e.g. 'google') */
   provider?: string;
@@ -96,7 +96,7 @@ const modifyResponseSchema = z.object({
   reasoning: z.string().optional(),
 });
 
-export function createAISdkResumeClient(config: AISdkResumeGeneratorConfig): ResumeAIClient {
+export function createAIClient(config: AIClientConfig): ResumeAIClient {
   const generateText = config.generateText || aiGenerateText;
   const providerName = config.provider ?? DEFAULT_PROVIDER_NAME;
 

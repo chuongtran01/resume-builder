@@ -506,8 +506,8 @@ program
       }
 
       const { createModel } = await import('@services/ai/model');
-      const { createAISdkResumeClient } = await import('@services/ai/aiSdkResumeGenerator');
-      const aiClient = createAISdkResumeClient({
+      const { createAIClient } = await import('@services/ai/client');
+      const aiClient = createAIClient({
         model: createModel(aiConfig),
         provider: aiConfig.provider,
         timeout: AI_TIMEOUT_MS,

@@ -2,7 +2,7 @@
  * Unit tests for the AI SDK resume generator adapter.
  */
 
-import { createAISdkResumeClient, toProviderError } from '../../../src/services/ai/aiSdkResumeGenerator';
+import { createAIClient, toProviderError } from '../../../src/services/ai/client';
 import {
   AIProviderError,
   InvalidResponseError,
@@ -26,7 +26,7 @@ jest.mock('ai', () => ({
   },
 }));
 
-describe('createAISdkResumeClient', () => {
+describe('createAIClient', () => {
   const mockGenerateText = generateText as jest.MockedFunction<typeof generateText>;
 
   const resume: Resume = {
@@ -71,7 +71,7 @@ describe('createAISdkResumeClient', () => {
       },
     } as never);
 
-    const client = createAISdkResumeClient({ model: {} as never });
+    const client = createAIClient({ model: {} as never });
     const parsed = await client.parseJobDescription('Backend Engineer. 3+ years of Python required.');
 
     expect(parsed.jobTitle).toBe('Backend Engineer');
@@ -83,7 +83,7 @@ describe('createAISdkResumeClient', () => {
   });
 
   it('rejects an empty job description', async () => {
-    const client = createAISdkResumeClient({ model: {} as never });
+    const client = createAIClient({ model: {} as never });
     await expect(client.parseJobDescription('   ')).rejects.toBeInstanceOf(InvalidResponseError);
     expect(mockGenerateText).not.toHaveBeenCalled();
   });
@@ -113,7 +113,7 @@ describe('createAISdkResumeClient', () => {
       },
     } as Awaited<ReturnType<typeof generateText>>);
 
-    const generator = createAISdkResumeClient({
+    const generator = createAIClient({
       model: 'google/gemini-3-flash',
       maxTokens: 1000,
       maxRetries: 1,
@@ -162,7 +162,7 @@ describe('createAISdkResumeClient', () => {
       totalUsage: usage,
     } as Awaited<ReturnType<typeof generateText>>);
 
-    const generator = createAISdkResumeClient({ model: 'google/gemini-3-flash' });
+    const generator = createAIClient({ model: 'google/gemini-3-flash' });
     const response = await generator.modifyResume({ resume, jobInfo, reviewResult });
 
     expect(response.enhancedResume.experience[0]?.bulletPoints[0]).toBe('Built web applications for customers');
@@ -192,7 +192,7 @@ describe('createAISdkResumeClient', () => {
       totalUsage: usage,
     } as Awaited<ReturnType<typeof generateText>>);
 
-    const generator = createAISdkResumeClient({ model: 'google/gemini-3-flash' });
+    const generator = createAIClient({ model: 'google/gemini-3-flash' });
     const response = await generator.modifyResume({ resume, jobInfo, reviewResult });
 
     expect(response.enhancedResume).toEqual(resume);
@@ -208,7 +208,7 @@ describe('createAISdkResumeClient', () => {
         totalUsage: { totalTokens: 1 },
       } as unknown as Awaited<ReturnType<typeof generateText>>);
 
-      const generator = createAISdkResumeClient({
+      const generator = createAIClient({
         model: 'google/gemini-3-flash',
         timeout: 5000,
         maxRetries: 4,
@@ -226,7 +226,7 @@ describe('createAISdkResumeClient', () => {
         totalUsage: { totalTokens: 1 },
       } as unknown as Awaited<ReturnType<typeof generateText>>);
 
-      const generator = createAISdkResumeClient({ model: 'google/gemini-3-flash' });
+      const generator = createAIClient({ model: 'google/gemini-3-flash' });
       await generator.reviewResume(reviewRequest);
 
       expect(mockGenerateText.mock.calls[0]?.[0].abortSignal).toBeUndefined();
@@ -237,7 +237,7 @@ describe('createAISdkResumeClient', () => {
         Object.assign(new Error('The operation timed out'), { name: 'TimeoutError' })
       );
 
-      const generator = createAISdkResumeClient({ model: 'google/gemini-3-flash', timeout: 10 });
+      const generator = createAIClient({ model: 'google/gemini-3-flash', timeout: 10 });
       await expect(generator.reviewResume(reviewRequest)).rejects.toBeInstanceOf(TimeoutError);
     });
 
