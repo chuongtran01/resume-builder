@@ -2,12 +2,7 @@
  * Unit tests for truthfulness validator
  */
 
-import {
-  validateTruthfulness,
-  validateExperiencesOnly,
-  validateSkillsOnly,
-  validateBulletPointsOnly,
-} from '../../../src/services/ai/truthfulnessValidator';
+import { validateTruthfulness } from '../../../src/services/ai/truthfulnessValidator';
 import type { Resume } from '../../../src/types/resume.types';
 
 describe('TruthfulnessValidator', () => {
@@ -56,659 +51,98 @@ describe('TruthfulnessValidator', () => {
     summary: 'Experienced software engineer with 3 years of experience in web development.',
   };
 
-  describe('validateTruthfulness', () => {
-    it('should return truthful for identical resumes', () => {
-      const result = validateTruthfulness(baseResume, baseResume);
-      expect(result.isTruthful).toBe(true);
-      expect(result.errors).toHaveLength(0);
-    });
+  const withBullets = (bulletPoints: string[]): Resume => ({
+    ...baseResume,
+    experience: [{ ...baseResume.experience[0]!, bulletPoints }],
+  });
+  const errorsFor = (enhanced: Resume): string[] => validateTruthfulness(baseResume, enhanced).errors;
 
-    it('should detect new experiences as fabrication', () => {
-      const enhanced: Resume = {
-        ...baseResume,
-        experience: [
-          ...baseResume.experience,
-          {
-            company: 'New Company',
-            role: 'Senior Engineer',
-            startDate: '2023-01',
-            endDate: 'Present',
-            location: 'New York, NY',
-            bulletPoints: ['Led a team'],
-          },
-        ],
-      };
-
-      const result = validateTruthfulness(baseResume, enhanced);
-      expect(result.isTruthful).toBe(false);
-      expect(result.errors.length).toBeGreaterThan(0);
-      expect(result.details.experiences.newExperiencesDetected).toBe(1);
-    });
-
-    it('should detect company name changes', () => {
-      const firstExp = baseResume.experience[0];
-      if (!firstExp) return;
-      
-      const enhanced: Resume = {
-        ...baseResume,
-        experience: [
-          {
-            company: 'Different Corp',
-            role: firstExp.role,
-            startDate: firstExp.startDate,
-            endDate: firstExp.endDate,
-            location: firstExp.location,
-            bulletPoints: firstExp.bulletPoints,
-          },
-        ],
-      };
-
-      const result = validateTruthfulness(baseResume, enhanced);
-      expect(result.isTruthful).toBe(false);
-      expect(result.details.experiences.mismatchedCompanies.length).toBeGreaterThan(0);
-    });
-
-    it('should detect role changes', () => {
-      const firstExp = baseResume.experience[0];
-      if (!firstExp) return;
-      
-      const enhanced: Resume = {
-        ...baseResume,
-        experience: [
-          {
-            company: firstExp.company,
-            role: 'Senior Software Engineer',
-            startDate: firstExp.startDate,
-            endDate: firstExp.endDate,
-            location: firstExp.location,
-            bulletPoints: firstExp.bulletPoints,
-          },
-        ],
-      };
-
-      const result = validateTruthfulness(baseResume, enhanced);
-      expect(result.isTruthful).toBe(false);
-      expect(result.details.experiences.mismatchedRoles.length).toBeGreaterThan(0);
-    });
-
-    it('should detect date changes', () => {
-      const firstExp = baseResume.experience[0];
-      if (!firstExp) return;
-      
-      const enhanced: Resume = {
-        ...baseResume,
-        experience: [
-          {
-            company: firstExp.company,
-            role: firstExp.role,
-            startDate: '2019-01',
-            endDate: firstExp.endDate,
-            location: firstExp.location,
-            bulletPoints: firstExp.bulletPoints,
-          },
-        ],
-      };
-
-      const result = validateTruthfulness(baseResume, enhanced);
-      expect(result.isTruthful).toBe(false);
-      expect(result.details.experiences.mismatchedDates.length).toBeGreaterThan(0);
-    });
-
-    it('should allow inferred skills (Java → backend)', () => {
-      const enhanced: Resume = {
-        ...baseResume,
-        skills: {
-          categories: [
-            {
-              name: 'Programming Languages',
-              items: ['Java', 'JavaScript', 'TypeScript'],
-            },
-            {
-              name: 'Frameworks',
-              items: ['React', 'Node.js'],
-            },
-            {
-              name: 'Backend',
-              items: ['backend development', 'server-side programming'],
-            },
-          ],
-        },
-      };
-
-      const result = validateTruthfulness(baseResume, enhanced, { allowInference: true });
-      expect(result.details.skills.inferredSkills.length).toBeGreaterThan(0);
-      expect(result.details.skills.unrelatedSkills).toHaveLength(0);
-      // With inference allowed, this should be valid
-      expect(result.isTruthful).toBe(true);
-    });
-
-    it('should reject unrelated skills', () => {
-      if (!baseResume.skills || typeof baseResume.skills === 'string') {
-        return; // Skip if skills is a file reference
-      }
-      
-      const enhanced: Resume = {
-        ...baseResume,
-        skills: {
-          categories: [
-            ...baseResume.skills.categories,
-            {
-              name: 'Unrelated',
-              items: ['Quantum Computing', 'Blockchain'],
-            },
-          ],
-        },
-      };
-
-      const result = validateTruthfulness(baseResume, enhanced);
-      expect(result.isTruthful).toBe(false);
-      expect(result.details.skills.unrelatedSkills.length).toBeGreaterThan(0);
-    });
-
-    it('should detect education institution changes', () => {
-      const educationArray = Array.isArray(baseResume.education) ? baseResume.education : [];
-      
-      if (educationArray.length === 0 || !educationArray[0]) return;
-      
-      const firstEdu = educationArray[0];
-      const enhanced: Resume = {
-        ...baseResume,
-        education: [
-          {
-            institution: 'Different University',
-            degree: firstEdu.degree,
-            field: firstEdu.field,
-            startDate: firstEdu.startDate,
-            endDate: firstEdu.endDate,
-          },
-        ],
-      };
-
-      const result = validateTruthfulness(baseResume, enhanced);
-      expect(result.isTruthful).toBe(false);
-      expect(result.details.education.mismatchedInstitutions.length).toBeGreaterThan(0);
-    });
-
-    it('should detect education degree changes', () => {
-      const educationArray = Array.isArray(baseResume.education) ? baseResume.education : [];
-      
-      if (educationArray.length === 0 || !educationArray[0]) return;
-      
-      const firstEdu = educationArray[0];
-      const enhanced: Resume = {
-        ...baseResume,
-        education: [
-          {
-            institution: firstEdu.institution,
-            degree: 'Master of Science',
-            field: firstEdu.field,
-            startDate: firstEdu.startDate,
-            endDate: firstEdu.endDate,
-          },
-        ],
-      };
-
-      const result = validateTruthfulness(baseResume, enhanced);
-      expect(result.isTruthful).toBe(false);
-      expect(result.details.education.mismatchedDegrees.length).toBeGreaterThan(0);
-    });
-
-    it('should allow inferred technologies in bullet points', () => {
-      const firstExp = baseResume.experience[0];
-      if (!firstExp) return;
-      
-      const enhanced: Resume = {
-        ...baseResume,
-        experience: [
-          {
-            company: firstExp.company,
-            role: firstExp.role,
-            startDate: firstExp.startDate,
-            endDate: firstExp.endDate,
-            location: firstExp.location,
-            bulletPoints: [
-              'Developed web applications using React and TypeScript',
-              'Built backend services using Java and server-side programming',
-              'Improved performance by 30%',
-            ],
-          },
-        ],
-      };
-
-      const result = validateTruthfulness(baseResume, enhanced, { allowInference: true });
-      // Java is in skills, so "server-side programming" can be inferred
-      expect(result.details.bulletPoints.inferredTechnologies.length).toBeGreaterThan(0);
-      expect(result.details.bulletPoints.unrelatedTechnologies).toHaveLength(0);
-    });
-
-    it('should reject RESTful APIs and microservices not in the original resume', () => {
-      const firstExp = baseResume.experience[0];
-      if (!firstExp) throw new Error('fixture');
-      const enhanced = {
-        ...baseResume,
-        experience: [{ ...firstExp, bulletPoints: ['Built Java services with RESTful APIs and microservices'] }],
-      };
-      const result = validateTruthfulness(baseResume, enhanced);
-      expect(result.isTruthful).toBe(false);
-    });
-
-    it('should detect metrics in newly added bullets', () => {
-      const firstExp = baseResume.experience[0];
-      if (!firstExp) throw new Error('fixture');
-      const enhanced = {
-        ...baseResume,
-        experience: [{ ...firstExp, bulletPoints: [...firstExp.bulletPoints, 'Reduced latency by 45%'] }],
-      };
-      const result = validateTruthfulness(baseResume, enhanced);
-      expect(result.details.bulletPoints.fabricatedMetrics).toContain('45');
-      expect(result.isTruthful).toBe(false);
-    });
-
-    it('should detect fabricated metrics', () => {
-      const firstExp = baseResume.experience[0];
-      if (!firstExp) return;
-      
-      const enhanced: Resume = {
-        ...baseResume,
-        experience: [
-          {
-            company: firstExp.company,
-            role: firstExp.role,
-            startDate: firstExp.startDate,
-            endDate: firstExp.endDate,
-            location: firstExp.location,
-            bulletPoints: [
-              'Developed web applications using React and TypeScript',
-              'Improved performance by 30%',
-              'Increased revenue by 50%', // New metric not in original
-            ],
-          },
-        ],
-      };
-
-      const result = validateTruthfulness(baseResume, enhanced, { strictness: 'moderate' });
-      expect(result.details.bulletPoints.fabricatedMetrics.length).toBeGreaterThan(0);
-      expect(result.isTruthful).toBe(false);
-    });
-
-    it('should detect mismatched summary claims', () => {
-      const enhanced: Resume = {
-        ...baseResume,
-        summary: 'Experienced software engineer with 10 years of experience in web development.',
-      };
-
-      const result = validateTruthfulness(baseResume, enhanced);
-      expect(result.details.summary.mismatchedClaims.length).toBeGreaterThan(0);
-      expect(result.isTruthful).toBe(false);
-    });
-
-    it('should generate correction suggestions', () => {
-      if (!baseResume.skills || typeof baseResume.skills === 'string') {
-        return; // Skip if skills is a file reference
-      }
-      
-      const firstExp = baseResume.experience[0];
-      if (!firstExp) return;
-      
-      const enhanced: Resume = {
-        ...baseResume,
-        experience: [
-          {
-            company: 'Different Corp',
-            role: firstExp.role,
-            startDate: firstExp.startDate,
-            endDate: firstExp.endDate,
-            location: firstExp.location,
-            bulletPoints: firstExp.bulletPoints,
-          },
-        ],
-        skills: {
-          categories: [
-            ...baseResume.skills.categories,
-            {
-              name: 'Unrelated',
-              items: ['Quantum Computing'],
-            },
-          ],
-        },
-      };
-
-      const result = validateTruthfulness(baseResume, enhanced, { generateSuggestions: true });
-      expect(result.suggestions.length).toBeGreaterThan(0);
-    });
-
-    it('should respect strictness levels', () => {
-      if (!baseResume.skills || typeof baseResume.skills === 'string') {
-        return; // Skip if skills is a file reference
-      }
-      
-      const enhanced: Resume = {
-        ...baseResume,
-        skills: {
-          categories: [
-            ...baseResume.skills.categories,
-            {
-              name: 'Backend',
-              items: ['backend development'],
-            },
-          ],
-        },
-      };
-
-      const strictResult = validateTruthfulness(baseResume, enhanced, {
-        allowInference: true,
-        strictness: 'strict',
-      });
-      expect(strictResult.warnings.length).toBeGreaterThan(0);
-
-      const lenientResult = validateTruthfulness(baseResume, enhanced, {
-        allowInference: true,
-        strictness: 'lenient',
-      });
-      // Lenient mode should have fewer warnings
-      expect(lenientResult.warnings.length).toBeLessThanOrEqual(strictResult.warnings.length);
-    });
-
-    it('should handle missing sections gracefully', () => {
-      const resumeWithoutSkills: Resume = {
-        ...baseResume,
-        skills: undefined,
-      };
-
-      const result = validateTruthfulness(resumeWithoutSkills, resumeWithoutSkills);
-      expect(result.isTruthful).toBe(true);
-    });
-
+  it('accepts identical resumes', () => {
+    expect(validateTruthfulness(baseResume, baseResume)).toEqual({ isTruthful: true, errors: [] });
   });
 
-  describe('validateExperiencesOnly', () => {
-    it('should return true for valid experiences', () => {
-      const result = validateExperiencesOnly(baseResume, baseResume);
-      expect(result).toBe(true);
+  describe('identity fields', () => {
+    it('rejects new experiences', () => {
+      const enhanced = { ...baseResume, experience: [...baseResume.experience, { ...baseResume.experience[0]! }] };
+      expect(errorsFor(enhanced)[0]).toMatch(/new experience/);
     });
 
-    it('should return false for new experiences', () => {
-      const enhanced: Resume = {
-        ...baseResume,
-        experience: [
-          ...baseResume.experience,
-          {
-            company: 'New Company',
-            role: 'Engineer',
-            startDate: '2023-01',
-            endDate: 'Present',
-            location: 'NYC',
-            bulletPoints: [],
-          },
-        ],
-      };
+    it.each(['company', 'role', 'startDate', 'endDate'] as const)('rejects a changed %s', field => {
+      const enhanced = { ...baseResume, experience: [{ ...baseResume.experience[0]!, [field]: 'changed' }] };
+      expect(errorsFor(enhanced)[0]).toContain(`${field} changed`);
+    });
 
-      const result = validateExperiencesOnly(baseResume, enhanced);
-      expect(result).toBe(false);
+    it('rejects education changes', () => {
+      const enhanced = { ...baseResume, education: [{ ...baseResume.education![0]!, degree: 'PhD' }] };
+      expect(errorsFor(enhanced)).toEqual(['Education was changed']);
     });
   });
 
-  describe('validateSkillsOnly', () => {
-    it('should return true for valid skills', () => {
-      const result = validateSkillsOnly(baseResume, baseResume);
-      expect(result).toBe(true);
+  describe('skills', () => {
+    const withSkills = (items: string[]): Resume => ({ ...baseResume, skills: { categories: [{ name: 'All', items }] } });
+
+    it('allows skills already listed or inferable from them', () => {
+      expect(errorsFor(withSkills(['Java', 'JavaScript', 'TypeScript', 'React', 'Node.js', 'server-side programming']))).toEqual([]);
     });
 
-    it('should return false for unrelated skills', () => {
-      if (!baseResume.skills || typeof baseResume.skills === 'string') {
-        return; // Skip if skills is a file reference
-      }
-      
-      const enhanced: Resume = {
-        ...baseResume,
-        skills: {
-          categories: [
-            ...baseResume.skills.categories,
-            {
-              name: 'Unrelated',
-              items: ['Quantum Computing'],
-            },
-          ],
-        },
-      };
-
-      const result = validateSkillsOnly(baseResume, enhanced);
-      expect(result).toBe(false);
-    });
-
-    it('should return true for inferred skills when inference is allowed', () => {
-      if (!baseResume.skills || typeof baseResume.skills === 'string') {
-        return; // Skip if skills is a file reference
-      }
-      
-      const enhanced: Resume = {
-        ...baseResume,
-        skills: {
-          categories: [
-            ...baseResume.skills.categories,
-            {
-              name: 'Backend',
-              items: ['backend development'],
-            },
-          ],
-        },
-      };
-
-      const result = validateSkillsOnly(baseResume, enhanced, { allowInference: true });
-      expect(result).toBe(true);
+    it('rejects unrelated skills', () => {
+      expect(errorsFor(withSkills(['Java', 'Kubernetes']))[0]).toContain('Unrelated skill "Kubernetes"');
     });
   });
 
-  describe('validateBulletPointsOnly', () => {
-    it('should return true for valid bullet points', () => {
-      const result = validateBulletPointsOnly(baseResume, baseResume);
-      expect(result).toBe(true);
+  describe('bullets', () => {
+    it('allows technologies already in the resume and generic restatements', () => {
+      expect(errorsFor(withBullets(['Developed web applications using React and TypeScript', 'Improved performance by 30%', 'Collaborated with team of 5 developers']))).toEqual([]);
+      expect(errorsFor(withBullets(['Built backend services using Java and server-side programming']))).toEqual([]);
     });
 
-    it('should return false for unrelated technologies', () => {
-      const firstExp = baseResume.experience[0];
-      if (!firstExp) return;
-      
-      const enhanced: Resume = {
-        ...baseResume,
-        experience: [
-          {
-            company: firstExp.company,
-            role: firstExp.role,
-            startDate: firstExp.startDate,
-            endDate: firstExp.endDate,
-            location: firstExp.location,
-            bulletPoints: [
-              'Developed applications using Quantum Computing',
-            ],
-          },
-        ],
-      };
-
-      const result = validateBulletPointsOnly(baseResume, enhanced);
-      expect(result).toBe(false);
+    it('rejects unrelated technologies', () => {
+      const errors = errorsFor(withBullets(['Deployed services with Kubernetes']));
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toMatch(/Unrelated technology "kubernetes"/i);
     });
 
-    it('should return true for inferred technologies when inference is allowed', () => {
-      const firstExp = baseResume.experience[0];
-      if (!firstExp) return;
-      
-      const enhanced: Resume = {
-        ...baseResume,
-        experience: [
-          {
-            company: firstExp.company,
-            role: firstExp.role,
-            startDate: firstExp.startDate,
-            endDate: firstExp.endDate,
-            location: firstExp.location,
-            bulletPoints: [
-              'Developed backend services using Java and server-side programming',
-            ],
-          },
-        ],
-      };
+    it('rejects RESTful APIs and microservices that are not in the original', () => {
+      expect(validateTruthfulness(baseResume, withBullets(['Built Java services with RESTful APIs and microservices'])).isTruthful).toBe(false);
+    });
 
-      const result = validateBulletPointsOnly(baseResume, enhanced, { allowInference: true });
-      expect(result).toBe(true);
+    it('rejects fabricated metrics in rewritten bullets', () => {
+      expect(errorsFor(withBullets(['Developed web applications using React and TypeScript', 'Improved performance by 95%', 'Collaborated with team of 5 developers']))[0]).toMatch(/Metric "95"/);
+    });
+
+    it('rejects any new number in an added bullet', () => {
+      const enhanced = withBullets([...baseResume.experience[0]!.bulletPoints, 'Reduced latency by 45%']);
+      expect(errorsFor(enhanced)[0]).toMatch(/Added bullet contains metric "45"/);
+    });
+
+    it('allows an added bullet that uses only numbers from the original', () => {
+      const enhanced = withBullets([...baseResume.experience[0]!.bulletPoints, 'Worked with a team of 5 developers']);
+      expect(errorsFor(enhanced)).toEqual([]);
     });
   });
 
-  describe('inference patterns', () => {
-    it('should infer backend terms from Java', () => {
-      const original: Resume = {
-        ...baseResume,
-        skills: {
-          categories: [
-            {
-              name: 'Programming Languages',
-              items: ['Java'],
-            },
-          ],
-        },
-      };
+  describe('summary', () => {
+    const withSummary = (summary: string): Resume => ({ ...baseResume, summary });
 
-      const enhanced: Resume = {
-        ...original,
-        skills: {
-          categories: [
-            {
-              name: 'Programming Languages',
-              items: ['Java'],
-            },
-            {
-              name: 'Backend',
-              items: ['backend development', 'server-side programming'],
-            },
-          ],
-        },
-      };
-
-      const result = validateTruthfulness(original, enhanced, { allowInference: true });
-      expect(result.details.skills.inferredSkills).toContain('backend development');
-      expect(result.isTruthful).toBe(true);
+    it('rejects an inflated years-of-experience claim', () => {
+      expect(errorsFor(withSummary('Experienced software engineer with 10 years of experience in web development.'))[0]).toMatch(/10 years/);
     });
 
-    it('should infer frontend terms from React', () => {
-      const original: Resume = {
-        ...baseResume,
-        skills: {
-          categories: [
-            {
-              name: 'Frameworks',
-              items: ['React'],
-            },
-          ],
-        },
-      };
-
-      const enhanced: Resume = {
-        ...original,
-        skills: {
-          categories: [
-            {
-              name: 'Frameworks',
-              items: ['React'],
-            },
-            {
-              name: 'Frontend',
-              items: ['frontend development', 'user interface'],
-            },
-          ],
-        },
-      };
-
-      const result = validateTruthfulness(original, enhanced, { allowInference: true });
-      expect(result.details.skills.inferredSkills.length).toBeGreaterThan(0);
-      expect(result.isTruthful).toBe(true);
+    it('allows the original claim and skills-backed technologies', () => {
+      expect(errorsFor(withSummary('Software engineer with 3 years of experience building React and TypeScript apps.'))).toEqual([]);
     });
 
-    it('should infer cloud terms from AWS', () => {
-      const original: Resume = {
-        ...baseResume,
-        skills: {
-          categories: [
-            {
-              name: 'Cloud',
-              items: ['AWS'],
-            },
-          ],
-        },
-      };
+    it('rejects technologies the resume does not mention', () => {
+      expect(errorsFor(withSummary('Software engineer with Kubernetes expertise.'))[0]).toMatch(/kubernetes/i);
+    });
 
-      const enhanced: Resume = {
-        ...original,
-        skills: {
-          categories: [
-            {
-              name: 'Cloud',
-              items: ['AWS'],
-            },
-            {
-              name: 'DevOps',
-              items: ['cloud infrastructure', 'cloud deployment'],
-            },
-          ],
-        },
-      };
-
-      const result = validateTruthfulness(original, enhanced, { allowInference: true });
-      expect(result.details.skills.inferredSkills.length).toBeGreaterThan(0);
-      expect(result.isTruthful).toBe(true);
+    it('does not treat a sentence-initial word as a technology', () => {
+      expect(errorsFor(withSummary('Experienced engineer who builds web applications.'))).toEqual([]);
     });
   });
 
-  describe('edge cases', () => {
-    it('should handle empty experience arrays', () => {
-      const emptyResume: Resume = {
-        ...baseResume,
-        experience: [],
-      };
-
-      const result = validateTruthfulness(emptyResume, emptyResume);
-      expect(result.isTruthful).toBe(true);
-    });
-
-    it('should handle missing summary', () => {
-      const resumeWithoutSummary: Resume = {
-        ...baseResume,
-        summary: undefined,
-      };
-
-      const result = validateTruthfulness(resumeWithoutSummary, resumeWithoutSummary);
-      expect(result.isTruthful).toBe(true);
-    });
-
-    it('should handle education as an array', () => {
-      const resumeWithEducationArray: Resume = {
-        ...baseResume,
-        education: Array.isArray(baseResume.education) ? baseResume.education : [],
-      };
-
-      const result = validateTruthfulness(resumeWithEducationArray, resumeWithEducationArray);
-      expect(result.isTruthful).toBe(true);
-    });
-
-    it('should handle new education entries', () => {
-      const educationArray = Array.isArray(baseResume.education) ? baseResume.education : [];
-      
-      const enhanced: Resume = {
-        ...baseResume,
-        education: [
-          ...educationArray,
-          {
-            institution: 'New University',
-            degree: 'Master',
-            field: 'CS',
-            startDate: '2021',
-            endDate: '2023-05',
-          },
-        ],
-      };
-
-      const result = validateTruthfulness(baseResume, enhanced);
-      expect(result.isTruthful).toBe(false);
-      expect(result.details.education.errors.length).toBeGreaterThan(0);
-    });
+  it('handles resumes with missing optional sections', () => {
+    const bare: Resume = { personalInfo: baseResume.personalInfo, experience: [] };
+    expect(validateTruthfulness(bare, bare).isTruthful).toBe(true);
   });
 });
