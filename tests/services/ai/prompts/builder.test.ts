@@ -50,7 +50,6 @@ describe('Prompt Builder', () => {
     weaknesses: ['Missing keywords'],
     opportunities: ['Add metrics'],
     prioritizedActions: [],
-    confidence: 0.8,
   };
 
   beforeEach(() => {

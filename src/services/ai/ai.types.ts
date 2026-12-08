@@ -8,7 +8,7 @@
 import type { Resume } from '@resume-types/resume.types';
 import type {
   EnhancementOptions,
-  Improvement,
+  ImprovementNote,
 } from '@resume-types/enhancement.types';
 import type { ParsedJobDescription } from '@resume-types/job.types';
 
@@ -24,8 +24,6 @@ export interface ReviewResult {
   opportunities: string[];
   /** Prioritized actions to take */
   prioritizedActions: PrioritizedAction[];
-  /** Overall confidence in the review (0-1) */
-  confidence: number;
   /** Additional reasoning or notes */
   reasoning?: string;
 }
@@ -70,12 +68,10 @@ export interface AIRequest {
 export interface AIResponse {
   /** Enhanced resume data */
   enhancedResume: Resume;
-  /** List of improvements made */
-  improvements: Improvement[];
+  /** Reasons for the changes made (before/after text comes from the diff) */
+  improvements: ImprovementNote[];
   /** Reasoning for changes (optional) */
   reasoning?: string;
-  /** Confidence score (0-1) */
-  confidence?: number;
   /** Tokens used in the request */
   tokensUsed?: number;
   /** Estimated cost in USD */

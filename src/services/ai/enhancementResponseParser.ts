@@ -28,7 +28,6 @@ export function parseReviewResponse(response: ReviewResponse): ReviewResult {
     weaknesses: reviewResult.weaknesses || [],
     opportunities: reviewResult.opportunities || [],
     prioritizedActions: reviewResult.prioritizedActions || [],
-    confidence: reviewResult.confidence ?? 0.5,
     reasoning: reviewResult.reasoning,
   };
 }

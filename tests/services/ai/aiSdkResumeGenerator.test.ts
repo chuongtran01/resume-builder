@@ -103,7 +103,6 @@ describe('createAISdkResumeClient', () => {
               reason: 'React is required',
             },
           ],
-          confidence: 0.8,
           reasoning: 'Good baseline.',
         },
       },
@@ -143,7 +142,6 @@ describe('createAISdkResumeClient', () => {
       weaknesses: ['Missing React'],
       opportunities: ['Add React context'],
       prioritizedActions: [],
-      confidence: 0.8,
     };
 
     const enhancedResume: Resume = {
@@ -166,11 +164,9 @@ describe('createAISdkResumeClient', () => {
             original: 'Built web applications',
             suggested: 'Built React web applications',
             reason: 'Align with required skill',
-            confidence: 0.9,
           },
         ],
         reasoning: 'Added truthful keyword context.',
-        confidence: 0.9,
       },
       totalUsage: {
         inputTokens: 120,
@@ -206,7 +202,6 @@ describe('createAISdkResumeClient', () => {
       weaknesses: ['Missing React'],
       opportunities: ['Add React context'],
       prioritizedActions: [],
-      confidence: 0.8,
     };
 
     mockGenerateText.mockResolvedValueOnce({

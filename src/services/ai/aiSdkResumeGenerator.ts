@@ -65,7 +65,6 @@ const reviewResultSchema = z.object({
   weaknesses: z.array(z.string()).default([]),
   opportunities: z.array(z.string()).default([]),
   prioritizedActions: z.array(prioritizedActionSchema).default([]),
-  confidence: z.number().min(0).max(1).default(0.5),
   reasoning: z.string().optional(),
 });
 
@@ -88,10 +87,7 @@ const reviewResponseSchema = z.object({
 const improvementSchema = z.object({
   type: z.enum(['bulletPoint', 'summary', 'skill', 'keyword']),
   section: z.string(),
-  original: z.string(),
-  suggested: z.string(),
   reason: z.string(),
-  confidence: z.number().min(0).max(1),
 });
 
 const personalInfoSchema = z.object({
@@ -119,7 +115,6 @@ const modifyResponseSchema = z.object({
   enhancedResume: resumeSchema,
   improvements: z.array(improvementSchema).default([]),
   reasoning: z.string().optional(),
-  confidence: z.number().min(0).max(1).optional(),
 });
 
 export function createAISdkResumeClient(config: AISdkResumeGeneratorConfig): AISdkResumeClient {
@@ -233,7 +228,6 @@ export function createAISdkResumeClient(config: AISdkResumeGeneratorConfig): AIS
       enhancedResume: object.enhancedResume as AIResponse['enhancedResume'],
       improvements: object.improvements,
       reasoning: object.reasoning,
-      confidence: object.confidence,
       tokensUsed: getTotalTokens(result.totalUsage),
       cost: 0,
     };

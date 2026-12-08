@@ -88,15 +88,13 @@ Provide valid JSON with exactly this top-level structure:
     {
       "type": "bulletPoint",
       "section": "experience[0].bulletPoints[0]",
-      "original": "...",
-      "suggested": "...",
-      "reason": "...",
-      "confidence": 0.9
+      "reason": "why this change helps and what resume fact supports it"
     }
   ],
-  "reasoning": "Brief explanation of the changes",
-  "confidence": 0.9
+  "reasoning": "Brief explanation of the changes"
 }
+
+Rules for "improvements": list one entry per changed item, using the exact resume path ("experience[i].bulletPoints[j]", "experience[i].role", "summary", or "skills"). Give only the reason; do not repeat the before/after text. List only changes you actually made.
 
 CRITICAL RULES:
 - enhancedResume MUST be a complete resume object with personalInfo and experience
@@ -106,4 +104,4 @@ CRITICAL RULES:
 - You can add items WITHIN existing sections (e.g., add skills to skills section, add bullet points to experience)
 - Ensure the JSON is valid and complete
 - Do not include Markdown fences, comments, ellipses, or explanatory text outside the JSON
-- Every improvement's "suggested" text must be fully supported by the original resume
+- Every changed item must be fully supported by the original resume

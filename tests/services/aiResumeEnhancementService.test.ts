@@ -102,7 +102,6 @@ describe('AIResumeEnhancementService', () => {
         reason: 'Include React and TypeScript keywords',
       },
     ],
-    confidence: 0.8,
   };
 
   const sampleReviewResponse: ReviewResponse = {
@@ -132,14 +131,10 @@ describe('AIResumeEnhancementService', () => {
       {
         type: 'bulletPoint',
         section: 'experience[0].bulletPoints[0]',
-        original: 'Built scalable web applications',
-        suggested: 'Built scalable React and TypeScript web applications',
         reason: 'Added relevant keywords',
-        confidence: 0.9,
       },
     ],
     reasoning: 'Enhanced bullet points to include job-relevant keywords',
-    confidence: 0.85,
     tokensUsed: 1000,
     cost: 0.002,
   };
@@ -247,7 +242,6 @@ describe('AIResumeEnhancementService', () => {
       expect(result.weaknesses).toBeDefined();
       expect(result.opportunities).toBeDefined();
       expect(result.prioritizedActions).toBeDefined();
-      expect(result.confidence).toBeDefined();
       expect(mockAIProvider.reviewResume).toHaveBeenCalled();
     });
 
@@ -573,10 +567,7 @@ describe('AIResumeEnhancementService', () => {
           {
             type: 'summary',
             section: 'summary',
-            original: sampleResume.summary || '',
-            suggested: enhancedResume.summary || '',
             reason: 'Enhanced summary with keywords',
-            confidence: 0.9,
           },
         ],
       };
@@ -604,7 +595,6 @@ describe('AIResumeEnhancementService', () => {
           weaknesses: [],
           opportunities: [],
           prioritizedActions: [],
-          confidence: 0.8,
         },
       };
 

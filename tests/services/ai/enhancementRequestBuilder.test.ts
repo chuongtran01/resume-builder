@@ -33,7 +33,6 @@ describe('enhancementRequestBuilder', () => {
     weaknesses: ['Missing React'],
     opportunities: ['Add frontend keywords'],
     prioritizedActions: [],
-    confidence: 0.8,
   };
 
   it('builds review requests with resume, job info, and options', () => {

@@ -44,8 +44,17 @@ export interface Improvement {
   suggested: string;
   /** Reason for the suggestion */
   reason: string;
-  /** Confidence score (0-1) */
-  confidence: number;
+}
+
+/**
+ * The AI's explanation for one change. Before/after text is taken from the
+ * actual resume diff, never from the model.
+ */
+export interface ImprovementNote {
+  type: Improvement['type'];
+  /** Resume path of the change, e.g. "experience[0].bulletPoints[1]", "summary", "skills" */
+  section: string;
+  reason: string;
 }
 
 /**

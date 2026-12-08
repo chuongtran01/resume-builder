@@ -114,7 +114,7 @@ export async function reviewResume(input: ReviewResumeInput): Promise<ReviewResu
     const reviewResponse: ReviewResponse = await aiClient.reviewResume(reviewRequest);
     const reviewResult = parseReviewResponse(reviewResponse);
 
-    logger.debug(`Review phase complete. Confidence: ${reviewResult.confidence}`);
+    logger.debug('Review phase complete');
     return reviewResult;
   } catch (error) {
     logger.error(`Review phase failed: ${error instanceof Error ? error.message : String(error)}`);

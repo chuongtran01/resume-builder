@@ -109,13 +109,11 @@ describe('AI Provider Types', () => {
           weaknesses: ['Missing keywords', 'Weak summary'],
           opportunities: ['Add more metrics', 'Highlight achievements'],
           prioritizedActions: [action],
-          confidence: 0.85,
           reasoning: 'Overall good fit with minor improvements needed',
         };
 
         expect(result.strengths).toHaveLength(2);
         expect(result.prioritizedActions).toHaveLength(1);
-        expect(result.confidence).toBe(0.85);
       });
     });
 
@@ -243,13 +241,11 @@ describe('AI Provider Types', () => {
           experience: [],
         },
         improvements: [],
-        confidence: 0.9,
         tokensUsed: 1500,
         cost: 0.05,
       };
 
       expect(response.enhancedResume).toBeDefined();
-      expect(response.confidence).toBe(0.9);
       expect(response.tokensUsed).toBe(1500);
       expect(response.cost).toBe(0.05);
     });
@@ -261,14 +257,12 @@ describe('AI Provider Types', () => {
           weaknesses: [],
           opportunities: [],
           prioritizedActions: [],
-          confidence: 0.8,
         },
         tokensUsed: 800,
         cost: 0.02,
       };
 
       expect(response.reviewResult).toBeDefined();
-      expect(response.reviewResult.confidence).toBe(0.8);
     });
   });
 });

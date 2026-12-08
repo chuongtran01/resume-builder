@@ -5,6 +5,7 @@
 import type {
   EnhancementResult,
   Improvement,
+  ImprovementNote,
   KeywordSuggestion,
   AtsScore,
   ChangeDetail,
@@ -204,25 +205,38 @@ export function flattenSkills(skills: Resume['skills']): string[] {
   return [];
 }
 
+/**
+ * Build the improvement list from the real diff. The AI contributes only the
+ * reason for each change; its claimed before/after text is ignored, and
+ * improvements it lists for changes that were not actually made are dropped.
+ */
 export function generateImprovements(
   changes: ChangeDetail[],
-  aiImprovements?: Improvement[]
+  aiNotes: ImprovementNote[] = []
 ): Improvement[] {
-  const improvements: Improvement[] = [];
+  const used = new Set<ImprovementNote>();
 
-  if (aiImprovements && aiImprovements.length > 0) {
-    return aiImprovements;
-  }
+  const improvements = changes.map(change => {
+    const section = change.section || 'unknown';
+    const note = aiNotes.find(
+      n => n.section === section || (section === 'skills' && n.type === 'skill')
+    );
+    if (note) used.add(note);
 
-  for (const change of changes) {
-    improvements.push({
+    return {
       type: change.type || 'bulletPoint',
-      section: change.section || 'unknown',
+      section,
       original: change.old,
       suggested: change.new,
-      reason: 'Enhanced to better match job requirements',
-      confidence: 0.8,
-    });
+      reason: note?.reason || 'Enhanced to better match job requirements',
+    };
+  });
+
+  const unbacked = aiNotes.filter(n => !used.has(n) && !(n.type === 'skill' && changes.some(c => c.section === 'skills')));
+  if (unbacked.length > 0) {
+    logger.warn(
+      `Ignored ${unbacked.length} AI-reported improvement(s) with no matching change: ${unbacked.map(n => n.section).join(', ')}`
+    );
   }
 
   return improvements;

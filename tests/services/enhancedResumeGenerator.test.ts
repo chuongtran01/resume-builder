@@ -85,7 +85,6 @@ describe('enhancedResumeGenerator', () => {
         original: 'Built scalable systems',
         suggested: 'Built scalable systems using React and TypeScript',
         reason: 'Enhanced to include relevant keywords',
-        confidence: 0.7,
       },
     ],
     keywordSuggestions: [

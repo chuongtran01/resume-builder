@@ -134,26 +134,41 @@ describe('enhancementResultBuilder', () => {
     expect(result.recommendations).toContain('Improved keyword alignment.');
   });
 
-  it('uses AI-provided improvements when present', () => {
+  it('takes before/after text from the real diff and only the reason from the AI', () => {
     const response: AIResponse = {
-      enhancedResume: {
-        ...originalResume,
-        summary: 'React-focused software engineer',
-      },
+      enhancedResume: { ...originalResume, summary: 'React-focused software engineer' },
       improvements: [
-        {
-          type: 'summary',
-          section: 'summary',
-          original: 'Software engineer',
-          suggested: 'React-focused software engineer',
-          reason: 'Use the AI-provided reason',
-          confidence: 0.9,
-        },
+        { type: 'summary', section: 'summary', reason: 'Use the AI-provided reason' },
       ],
     };
 
     const result = buildEnhancementResult(originalResume, response, parsedJob);
 
-    expect(result.improvements).toBe(response.improvements);
+    expect(result.improvements).toEqual([
+      {
+        type: 'summary',
+        section: 'summary',
+        original: originalResume.summary,
+        suggested: 'React-focused software engineer',
+        reason: 'Use the AI-provided reason',
+      },
+    ]);
+  });
+
+  it('drops AI improvements for changes that were not made and defaults missing reasons', () => {
+    const response: AIResponse = {
+      enhancedResume: { ...originalResume, summary: 'React-focused software engineer' },
+      improvements: [
+        { type: 'bulletPoint', section: 'experience[0].bulletPoints[0]', reason: 'Never actually changed' },
+      ],
+    };
+
+    const result = buildEnhancementResult(originalResume, response, parsedJob);
+
+    expect(result.improvements).toHaveLength(1);
+    expect(result.improvements[0]).toMatchObject({
+      section: 'summary',
+      reason: 'Enhanced to better match job requirements',
+    });
   });
 });

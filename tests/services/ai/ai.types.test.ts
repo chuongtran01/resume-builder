@@ -57,12 +57,10 @@ describe('AI Enhancement Types', () => {
       weaknesses: ['Missing explicit React keyword'],
       opportunities: ['Align bullet points with role keywords'],
       prioritizedActions: [action],
-      confidence: 0.8,
       reasoning: 'The resume is close but can improve keyword alignment.',
     };
 
     expect(result.prioritizedActions[0]).toBe(action);
-    expect(result.confidence).toBe(0.8);
   });
 
   it('supports review and modify request/response structures', () => {
@@ -78,7 +76,6 @@ describe('AI Enhancement Types', () => {
         weaknesses: [],
         opportunities: [],
         prioritizedActions: [],
-        confidence: 0.5,
       },
       tokensUsed: 100,
     };
@@ -91,7 +88,6 @@ describe('AI Enhancement Types', () => {
     const modifyResponse: AIResponse = {
       enhancedResume: sampleResume,
       improvements: [],
-      confidence: 0.7,
       tokensUsed: 120,
     };
 

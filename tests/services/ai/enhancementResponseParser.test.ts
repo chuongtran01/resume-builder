@@ -52,7 +52,6 @@ describe('enhancementResponseParser', () => {
         weaknesses: ['Missing React'],
         opportunities: undefined as unknown as string[],
         prioritizedActions: undefined as unknown as ReviewResponse['reviewResult']['prioritizedActions'],
-        confidence: undefined as unknown as number,
       },
     };
 
@@ -61,7 +60,6 @@ describe('enhancementResponseParser', () => {
       weaknesses: ['Missing React'],
       opportunities: [],
       prioritizedActions: [],
-      confidence: 0.5,
       reasoning: undefined,
     });
   });
@@ -79,7 +77,6 @@ describe('enhancementResponseParser', () => {
         weaknesses: [],
         opportunities: [],
         prioritizedActions: [],
-        confidence: 0.8,
       },
     };
 
@@ -98,10 +95,7 @@ describe('enhancementResponseParser', () => {
         {
           type: 'summary',
           section: 'summary',
-          original: '',
-          suggested: 'React engineer',
           reason: 'Add job keyword',
-          confidence: 0.9,
         },
       ],
     };
