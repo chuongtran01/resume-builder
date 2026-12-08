@@ -133,10 +133,50 @@ The provider and model come from `AI_PROVIDER` and `AI_MODEL` in `.env`.
 **What it does:**
 1. Loads and parses your resume
 2. Initializes the AI client from your `.env` settings
-3. Analyzes the job description with AI
-4. Enhances the resume (keywords, bullet points, skills order, summary)
-5. Generates the enhanced JSON, PDF, and Markdown report
-6. Shows the ATS score improvement and a change summary
+3. Runs the enhancement pipeline below
+4. Generates the enhanced JSON, PDF, and Markdown report
+5. Shows how many of the job's required skills your resume mentions (before → after), the newly mentioned ones to double-check, and a change summary
+
+#### Enhancement pipeline
+
+```mermaid
+flowchart TD
+    A[Resume JSON + job posting] --> B["1. Parse job<br/>LLM extracts required / preferred skills, keywords, requirements"]
+    B --> C{"Grounding filter<br/>is each term in the posting?"}
+    C -->|no| D[Drop the term]
+    C -->|yes| E["2. Review<br/>LLM finds strengths, gaps and the sections worth editing"]
+    D --> E
+    E --> F["3. Modify<br/>LLM returns edits: replace / add / reorder"]
+    F --> G{"Apply edits to a copy of the resume<br/>valid path, factual field, inside review scope?"}
+    G -->|no| H[Reject the edit]
+    G -->|yes| I{"4. Truthfulness check<br/>new tools, metrics or claims?"}
+    H --> I
+    I -->|fails, first attempt| J[Retry modify with the violations as feedback]
+    J --> F
+    I -->|fails again| K[Abort with the list of violations]
+    I -->|passes| L["5. Report<br/>diff-based changes, keyword coverage, ATS formatting score"]
+    L --> M[Enhanced JSON + PDF + Markdown report]
+```
+
+What the AI decides versus what the code enforces:
+
+| Step | AI decides | Code enforces |
+|---|---|---|
+| Parse job | Which skills and requirements the posting lists | Every extracted skill must literally appear in the posting |
+| Review | Which sections to improve and why | Only `summary`, `experience`, `experience[i]` and `skills` are valid targets |
+| Modify | The wording of each edit | Only the summary, experience bullets and skill lists are editable; roles, companies, dates and contact details cannot change; edits outside the review's sections are dropped |
+| Check | Nothing | New tools, architectures, metrics and inflated years claims are rejected, then retried once |
+| Report | The reason given for each change | Before/after text comes from the real diff, never from the model |
+
+Edit operations the model can return:
+
+| Operation | Target | Effect |
+|---|---|---|
+| `replace` | `summary`, `experience[i].bulletPoints[j]` | Rewrites one existing item |
+| `add` | `experience[i].bulletPoints`, `skills.categories[k].items` | Appends one item (duplicate skills are rejected) |
+| `reorder` | `skills.categories[k].items` | Reorders existing skills; cannot add or remove any |
+
+The **required skills mentioned** figure only counts whole-term matches in the resume text. It tells you what the resume says, not how strongly. Skills listed under "newly mentioned" came from the AI's rewording, so confirm you really have them.
 
 ## Project Structure
 
@@ -214,6 +254,11 @@ npm run format   # Format with Prettier
 - This usually indicates the AI response didn't match the expected format
 - Try running with `--verbose` flag to see detailed error messages
 - Failed requests are retried automatically (twice)
+
+**Error: "AI enhancement added content not supported by the original resume"**
+- The model kept adding tools, metrics or claims that your resume doesn't state, even after one retry, so nothing was written
+- The listed violations show what it tried to add. Re-run, or set `AI_MODEL` in `.env` to a stronger model
+- If the job asks for skills your resume lacks, they will appear under missing skills rather than being added
 
 **AI enhancement produces unexpected results**
 - Set `AI_MODEL` in `.env` to the model you want to use
