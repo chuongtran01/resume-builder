@@ -10,7 +10,7 @@ import type {
   EnhancementOptions,
   Improvement,
 } from '@resume-types/enhancement.types';
-import type { ParsedJobDescription } from '@utils/jobParser';
+import type { ParsedJobDescription } from '@resume-types/job.types';
 
 /**
  * Review result from AI analysis phase
@@ -110,6 +110,8 @@ export interface ReviewResponse {
  * Minimal client interface used by resume enhancement orchestration.
  */
 export interface ResumeAIClient {
+  /** Extract structured requirements from a job posting */
+  parseJobDescription(jobDescription: string): Promise<ParsedJobDescription>;
   reviewResume(request: ReviewRequest): Promise<ReviewResponse>;
   modifyResume(request: AIRequest): Promise<AIResponse>;
 }

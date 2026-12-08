@@ -9,7 +9,7 @@ import type {
   ReviewRequest,
   ReviewResult,
 } from '@services/ai/ai.types';
-import type { ParsedJobDescription } from '@utils/jobParser';
+import type { ParsedJobDescription } from '@resume-types/job.types';
 
 export interface BuildReviewRequestInput {
   resume: Resume;

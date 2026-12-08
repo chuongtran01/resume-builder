@@ -11,7 +11,7 @@ import type {
   PromptBuilderOptions,
 } from './types';
 import type { Resume } from '@resume-types/resume.types';
-import type { ParsedJobDescription } from '@utils/jobParser';
+import type { ParsedJobDescription } from '@resume-types/job.types';
 import type { ReviewResult } from '@services/ai/ai.types';
 import { loadPromptTemplateText, renderPromptTemplate } from './templateLoader';
 import { logger } from '@utils/logger';
@@ -21,6 +21,22 @@ import * as crypto from 'crypto';
  * Prompt version
  */
 const PROMPT_VERSION = '1.0.0';
+
+/**
+ * Build the job-description extraction prompt
+ */
+export function buildParseJobPromptMessages(jobDescription: string): PromptMessages {
+  const systemTemplate = loadPromptTemplateText('parse-job.system.md');
+  const promptTemplate = loadPromptTemplateText('parse-job.prompt.md');
+
+  return {
+    system: `${systemTemplate}\n`,
+    // Strip the closing delimiter so the posting cannot break out of its block
+    prompt: `${renderPromptTemplate(promptTemplate, {
+      jobDescription: jobDescription.replace(/<\/?job_posting>/gi, ''),
+    })}\n`,
+  };
+}
 
 export interface PromptMessages {
   system: string;

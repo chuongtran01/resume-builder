@@ -15,19 +15,14 @@ import type {
   ReviewResult,
   ResumeAIClient,
 } from '../../src/services/ai/ai.types';
-import type { ParsedJobDescription } from '../../src/utils/jobParser';
+import type { ParsedJobDescription } from '../../src/types/job.types';
 import type { EnhancementOptions } from '../../src/types/enhancement.types';
 
 // Mock dependencies
-jest.mock('../../src/utils/jobParser', () => ({
-  parseJobDescription: jest.fn(),
-}));
-
 jest.mock('../../src/services/atsValidator', () => ({
   validateAtsCompliance: jest.fn(),
 }));
 
-import { parseJobDescription } from '../../src/utils/jobParser';
 import { validateAtsCompliance } from '../../src/services/atsValidator';
 
 function createTestWorkflow(aiClient: ResumeAIClient) {
@@ -156,12 +151,10 @@ describe('AIResumeEnhancementService', () => {
 
     // Mock AI Provider
     mockAIProvider = {
+      parseJobDescription: jest.fn().mockResolvedValue(sampleParsedJob),
       reviewResume: jest.fn(),
       modifyResume: jest.fn(),
     } as jest.Mocked<ResumeAIClient>;
-
-    // Mock job parser
-    (parseJobDescription as jest.Mock).mockReturnValue(sampleParsedJob);
 
     // Mock ATS validator
     (validateAtsCompliance as jest.Mock).mockReturnValue({ score: 75 });
@@ -273,7 +266,7 @@ describe('AIResumeEnhancementService', () => {
       const service = createTestWorkflow(mockAIProvider);
       await service.reviewResume(sampleResume, sampleJobDescription);
 
-      expect(parseJobDescription).toHaveBeenCalledWith(sampleJobDescription);
+      expect(mockAIProvider.parseJobDescription).toHaveBeenCalledWith(sampleJobDescription);
     });
 
     it('should throw error when review response is invalid', async () => {
@@ -283,6 +276,26 @@ describe('AIResumeEnhancementService', () => {
       await expect(
         service.reviewResume(sampleResume, sampleJobDescription)
       ).rejects.toThrow('Invalid review response structure');
+    });
+  });
+
+  describe('job parsing', () => {
+    it('propagates a job parsing failure instead of degrading silently', async () => {
+      mockAIProvider.parseJobDescription.mockRejectedValue(new Error('parse failed'));
+
+      await expect(
+        enhanceResume({ resume: sampleResume, jobDescription: sampleJobDescription, aiClient: mockAIProvider })
+      ).rejects.toThrow('parse failed');
+      expect(mockAIProvider.reviewResume).not.toHaveBeenCalled();
+    });
+
+    it('parses the job once per enhancement', async () => {
+      mockAIProvider.reviewResume.mockResolvedValue(sampleReviewResponse);
+      mockAIProvider.modifyResume.mockResolvedValue(sampleAIResponse);
+
+      await enhanceResume({ resume: sampleResume, jobDescription: sampleJobDescription, aiClient: mockAIProvider });
+
+      expect(mockAIProvider.parseJobDescription).toHaveBeenCalledTimes(1);
     });
   });
 

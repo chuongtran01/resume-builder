@@ -10,7 +10,7 @@ import type {
   ReviewResult,
 } from '@services/ai/ai.types';
 import { buildEnhancementResult } from '@services/ai/enhancementResultBuilder';
-import type { ParsedJobDescription } from '@utils/jobParser';
+import type { ParsedJobDescription } from '@resume-types/job.types';
 
 export function parseReviewResponse(response: ReviewResponse): ReviewResult {
   if (!response || !response.reviewResult) {

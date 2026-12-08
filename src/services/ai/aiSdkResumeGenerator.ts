@@ -18,7 +18,13 @@ import type {
   ReviewRequest,
   ReviewResponse,
 } from './ai.types';
-import { buildReviewPromptMessages, buildModifyPromptMessages } from '@services/ai/prompts';
+import {
+  buildReviewPromptMessages,
+  buildModifyPromptMessages,
+  buildParseJobPromptMessages,
+} from '@services/ai/prompts';
+import { groundParsedJob } from '@services/ai/jobGrounding';
+import type { ParsedJobDescription } from '@resume-types/job.types';
 import {
   AIProviderError,
   InvalidResponseError,
@@ -61,6 +67,18 @@ const reviewResultSchema = z.object({
   prioritizedActions: z.array(prioritizedActionSchema).default([]),
   confidence: z.number().min(0).max(1).default(0.5),
   reasoning: z.string().optional(),
+});
+
+const parsedJobSchema = z.object({
+  jobTitle: z.string().optional(),
+  company: z.string().optional(),
+  experienceLevel: z.string().optional(),
+  domain: z.string().optional(),
+  requiredSkills: z.array(z.string()).default([]),
+  preferredSkills: z.array(z.string()).default([]),
+  keywords: z.array(z.string()).default([]),
+  requirements: z.array(z.string()).default([]),
+  responsibilities: z.array(z.string()).default([]),
 });
 
 const reviewResponseSchema = z.object({
@@ -110,6 +128,32 @@ export function createAISdkResumeClient(config: AISdkResumeGeneratorConfig): AIS
 
   const abortSignal = (): AbortSignal | undefined =>
     config.timeout ? AbortSignal.timeout(config.timeout) : undefined;
+
+  async function parseJobDescription(jobDescription: string): Promise<ParsedJobDescription> {
+    if (!jobDescription.trim()) {
+      throw new InvalidResponseError('Job description is empty', providerName);
+    }
+
+    const promptMessages = buildParseJobPromptMessages(jobDescription);
+
+    const result = await generateText({
+      model: config.model,
+      output: Output.object({
+        schema: parsedJobSchema,
+        name: 'ParsedJobDescription',
+        description: 'Structured requirements extracted from a job posting',
+      }),
+      system: promptMessages.system,
+      prompt: promptMessages.prompt,
+      maxOutputTokens: config.maxTokens,
+      maxRetries: config.maxRetries,
+      abortSignal: abortSignal(),
+    }).catch((error: unknown) => {
+      throw toProviderError(error, config.timeout, providerName);
+    });
+
+    return groundParsedJob(result.output, jobDescription);
+  }
 
   async function reviewResume(request: ReviewRequest): Promise<ReviewResponse> {
     const promptMessages = buildReviewPromptMessages({
@@ -196,6 +240,7 @@ export function createAISdkResumeClient(config: AISdkResumeGeneratorConfig): AIS
   }
 
   return {
+    parseJobDescription,
     reviewResume,
     modifyResume,
   };

@@ -8,7 +8,7 @@ import {
 } from '../../../src/services/ai/enhancementRequestBuilder';
 import type { ReviewResult } from '../../../src/services/ai/ai.types';
 import type { Resume } from '../../../src/types/resume.types';
-import type { ParsedJobDescription } from '../../../src/utils/jobParser';
+import type { ParsedJobDescription } from '../../../src/types/job.types';
 
 describe('enhancementRequestBuilder', () => {
   const resume: Resume = {

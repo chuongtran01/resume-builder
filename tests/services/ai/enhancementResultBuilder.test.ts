@@ -5,7 +5,7 @@
 import { buildEnhancementResult } from '../../../src/services/ai/enhancementResultBuilder';
 import type { AIResponse } from '../../../src/services/ai/ai.types';
 import type { Resume } from '../../../src/types/resume.types';
-import type { ParsedJobDescription } from '../../../src/utils/jobParser';
+import type { ParsedJobDescription } from '../../../src/types/job.types';
 
 jest.mock('@services/atsValidator', () => ({
   validateAtsCompliance: jest.fn((resume: Resume) => ({

@@ -11,7 +11,7 @@ import type {
   ReviewResponse,
 } from '../../../src/services/ai/ai.types';
 import type { Resume } from '../../../src/types/resume.types';
-import type { ParsedJobDescription } from '../../../src/utils/jobParser';
+import type { ParsedJobDescription } from '../../../src/types/job.types';
 
 jest.mock('../../../src/services/atsValidator', () => ({
   validateAtsCompliance: jest.fn(() => ({ score: 80 })),

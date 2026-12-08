@@ -5,7 +5,7 @@
  */
 
 import type { Resume } from '@resume-types/resume.types';
-import type { ParsedJobDescription } from '@utils/jobParser';
+import type { ParsedJobDescription } from '@resume-types/job.types';
 import type { ReviewResult } from '@services/ai/ai.types';
 
 /**

@@ -16,8 +16,7 @@ import type {
   ReviewResult,
   ResumeAIClient,
 } from '@services/ai/ai.types';
-import type { ParsedJobDescription } from '@utils/jobParser';
-import { parseJobDescription } from '@utils/jobParser';
+import type { ParsedJobDescription } from '@resume-types/job.types';
 import {
   flattenSkills,
 } from '@services/ai/enhancementResultBuilder';
@@ -53,6 +52,8 @@ export interface EnhanceResumeInput {
 export interface ReviewResumeInput {
   resume: Resume;
   jobDescription: string;
+  /** Already-parsed job; skips re-parsing */
+  parsedJob?: ParsedJobDescription;
   options?: EnhancementOptions;
   aiClient: ResumeAIClient;
 }
@@ -73,12 +74,13 @@ export async function enhanceResume(input: EnhanceResumeInput): Promise<Enhancem
 
   logger.debug('Starting AI resume enhancement...');
 
-  const parsedJob = parseJobDescription(jobDescription);
+  const parsedJob = await aiClient.parseJobDescription(jobDescription);
   logger.debug(`Parsed job description: ${parsedJob.keywords.length} keywords found`);
 
   const reviewResult = await reviewResume({
     resume,
     jobDescription,
+    parsedJob,
     options,
     aiClient,
   });
@@ -104,7 +106,7 @@ export async function reviewResume(input: ReviewResumeInput): Promise<ReviewResu
 
   logger.debug('Starting review phase...');
 
-  const parsedJob = parseJobDescription(jobDescription);
+  const parsedJob = input.parsedJob ?? await aiClient.parseJobDescription(jobDescription);
   const reviewRequest = buildReviewRequest({
     resume,
     jobInfo: parsedJob,

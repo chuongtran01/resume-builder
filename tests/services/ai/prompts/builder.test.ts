@@ -15,7 +15,7 @@ import {
 } from '../../../../src/services/ai/prompts/builder';
 import type { PromptContext } from '../../../../src/services/ai/prompts/types';
 import type { Resume } from '../../../../src/types/resume.types';
-import type { ParsedJobDescription } from '../../../../src/utils/jobParser';
+import type { ParsedJobDescription } from '../../../../src/types/job.types';
 import type { ReviewResult } from '../../../../src/services/ai/provider.types';
 
 describe('Prompt Builder', () => {

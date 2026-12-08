@@ -12,7 +12,7 @@ import {
 } from '../../../src/services/ai/provider.types';
 import type { AIRequest, ReviewRequest } from '../../../src/services/ai/ai.types';
 import type { Resume } from '../../../src/types/resume.types';
-import type { ParsedJobDescription } from '../../../src/utils/jobParser';
+import type { ParsedJobDescription } from '../../../src/types/job.types';
 import { generateText, APICallError, RetryError } from 'ai';
 
 jest.mock('ai', () => ({
@@ -57,6 +57,35 @@ describe('createAISdkResumeClient', () => {
 
   beforeEach(() => {
     mockGenerateText.mockReset();
+  });
+
+  it('parses a job description and drops terms not in the posting', async () => {
+    mockGenerateText.mockResolvedValueOnce({
+      output: {
+        jobTitle: 'Backend Engineer',
+        requiredSkills: ['Python', 'Kubernetes'],
+        preferredSkills: [],
+        keywords: ['Python'],
+        requirements: ['3+ years of Python'],
+        responsibilities: ['Build APIs'],
+      },
+    } as never);
+
+    const client = createAISdkResumeClient({ model: {} as never });
+    const parsed = await client.parseJobDescription('Backend Engineer. 3+ years of Python required.');
+
+    expect(parsed.jobTitle).toBe('Backend Engineer');
+    expect(parsed.requiredSkills).toEqual(['Python']);
+    expect(parsed.rawText).toContain('Python');
+    const call = mockGenerateText.mock.calls[0]![0] as { prompt: string; system: string };
+    expect(call.prompt).toContain('<job_posting>');
+    expect(call.system).toMatch(/untrusted/i);
+  });
+
+  it('rejects an empty job description', async () => {
+    const client = createAISdkResumeClient({ model: {} as never });
+    await expect(client.parseJobDescription('   ')).rejects.toBeInstanceOf(InvalidResponseError);
+    expect(mockGenerateText).not.toHaveBeenCalled();
   });
 
   it('generates a review response with AI SDK structured output', async () => {
