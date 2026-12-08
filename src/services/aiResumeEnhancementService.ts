@@ -28,9 +28,6 @@ export interface ModifyResumeInput extends ReviewResumeInput {
   reviewResult: ReviewResult;
 }
 
-/**
- * Enhance resume based on job description.
- */
 export async function enhanceResume(input: EnhanceResumeInput): Promise<EnhancementResult> {
   const { resume, jobDescription, aiClient } = input;
 
@@ -43,9 +40,6 @@ export async function enhanceResume(input: EnhanceResumeInput): Promise<Enhancem
   return modifyResume({ resume, reviewResult, parsedJob, aiClient });
 }
 
-/**
- * Review resume against job requirements.
- */
 export async function reviewResume(input: ReviewResumeInput): Promise<ReviewResult> {
   const { resume, parsedJob, aiClient } = input;
 
@@ -56,9 +50,6 @@ export async function reviewResume(input: ReviewResumeInput): Promise<ReviewResu
   return response.reviewResult;
 }
 
-/**
- * Modify resume based on review findings.
- */
 export async function modifyResume(input: ModifyResumeInput): Promise<EnhancementResult> {
   const { resume, reviewResult, parsedJob, aiClient } = input;
 

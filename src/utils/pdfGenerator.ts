@@ -8,11 +8,7 @@ import * as fs from 'fs-extra';
 import * as path from 'path';
 import { logger } from '@utils/logger';
 
-/**
- * Options for PDF generation
- */
 export interface PdfGeneratorOptions {
-  /** Output file path */
   outputPath: string;
   /** PDF format (default: 'Letter') */
   format?: 'Letter' | 'Legal' | 'Tabloid' | 'Ledger' | 'A0' | 'A1' | 'A2' | 'A3' | 'A4' | 'A5' | 'A6';
@@ -23,17 +19,12 @@ export interface PdfGeneratorOptions {
     bottom?: string;
     left?: string;
   };
-  /** Whether to print background graphics */
   printBackground?: boolean;
   /** Timeout in milliseconds (default: 30000) */
   timeout?: number;
-  /** Whether to display header and footer */
   displayHeaderFooter?: boolean;
 }
 
-/**
- * Error thrown when PDF generation fails
- */
 export class PdfGenerationError extends Error {
   constructor(message: string, public readonly originalError?: Error) {
     super(`PDF generation failed: ${message}`);
@@ -42,9 +33,6 @@ export class PdfGenerationError extends Error {
   }
 }
 
-/**
- * Default PDF options
- */
 const DEFAULT_PDF_OPTIONS: Required<Omit<PdfGeneratorOptions, 'outputPath'>> = {
   format: 'Letter',
   margins: {
@@ -58,14 +46,10 @@ const DEFAULT_PDF_OPTIONS: Required<Omit<PdfGeneratorOptions, 'outputPath'>> = {
   displayHeaderFooter: false,
 };
 
-/**
- * Browser instance cache (reuse browser for performance)
- */
+/** Cached so repeated renders (autofit) reuse one browser */
 let browserInstance: Browser | null = null;
 
-/**
- * Get or create browser instance
- */
+/** Get or create browser instance */
 export async function getBrowser(): Promise<Browser> {
   if (!browserInstance) {
     logger.debug('Launching Puppeteer browser...');
@@ -84,9 +68,6 @@ export async function getBrowser(): Promise<Browser> {
   return browserInstance;
 }
 
-/**
- * Close browser instance
- */
 export async function closeBrowser(): Promise<void> {
   if (browserInstance) {
     await browserInstance.close();
@@ -95,9 +76,6 @@ export async function closeBrowser(): Promise<void> {
   }
 }
 
-/**
- * Page count calculation result
- */
 interface PageCountResult {
   pageCount: number;
   contentHeight: number;
@@ -107,9 +85,7 @@ interface PageCountResult {
   marginBottomPx: number;
 }
 
-/**
- * Letter format page dimensions (8.5in × 11in = 816 × 1056px at 96 DPI)
- */
+/** Letter format page dimensions (8.5in × 11in = 816 × 1056px at 96 DPI) */
 const LETTER_PAGE_DIMENSIONS = {
   width: 816,
   height: 1056,
@@ -118,14 +94,11 @@ const LETTER_PAGE_DIMENSIONS = {
 /**
  * Setup viewport for PDF page size
  * Uses Letter format dimensions (8.5in × 11in = 816 × 1056px at 96 DPI)
- * @param page - Puppeteer page instance
- * @returns Page dimensions
  */
 export async function setupViewportForPdf(page: Page): Promise<{ width: number; height: number }> {
   const pageWidth = LETTER_PAGE_DIMENSIONS.width;
   const pageHeight = LETTER_PAGE_DIMENSIONS.height;
 
-  // Set viewport to match PDF page size for accurate measurement
   await page.setViewport({
     width: pageWidth,
     height: pageHeight,
@@ -139,22 +112,17 @@ export async function setupViewportForPdf(page: Page): Promise<{ width: number; 
  * Calculate page count for PDF generation
  * Loads HTML content and executes calculation in browser context
  * Uses Letter format dimensions (8.5in × 11in = 816 × 1056px at 96 DPI)
- * @param html - HTML string to calculate page count for
- * @param page - Puppeteer page instance (caller manages lifecycle)
- * @returns Page count calculation result
  */
 export async function calculatePageCount(
   html: string,
   page: Page
 ): Promise<PageCountResult> {
-  // Load HTML content (reuses provided page)
   await page.setContent(html, { waitUntil: 'domcontentloaded' }); // Faster than 'networkidle0'
 
   const pageHeight = 1056; // Letter height at 96 DPI
   const safetyBuffer = 50; // Extra buffer to account for rendering differences
   const usableHeight = pageHeight - safetyBuffer;
 
-  // Calculate page count in browser context
   return await page.evaluate((usableHeightPx) => {
     // Minimal browser shapes: the project doesn't include the DOM lib.
     interface BrowserElement {
@@ -197,12 +165,6 @@ export async function calculatePageCount(
   }, usableHeight);
 }
 
-/**
- * Generates PDF from HTML string
- * @param html - HTML string to convert to PDF
- * @param options - PDF generation options
- * @returns Path to generated PDF file
- */
 export async function generatePdfFromHtml(
   html: string,
   options: PdfGeneratorOptions
@@ -218,7 +180,6 @@ export async function generatePdfFromHtml(
 
   logger.debug(`Generating PDF from HTML: ${outputPath}`);
 
-  // Ensure output directory exists
   const outputDir = path.dirname(outputPath);
   await fs.ensureDir(outputDir);
 
@@ -226,13 +187,10 @@ export async function generatePdfFromHtml(
   let browser: Browser | null = null;
 
   try {
-    // Get browser instance
     browser = await getBrowser();
 
-    // Create new page
     page = await browser.newPage();
 
-    // Set content with timeout
     await Promise.race([
       page.setContent(html, { waitUntil: 'domcontentloaded' }),
       new Promise((_, reject) =>
@@ -243,7 +201,6 @@ export async function generatePdfFromHtml(
       throw new PdfGenerationError(`Failed to load HTML content: ${cause.message}`, cause);
     });
 
-    // Generate PDF
     const pdfBuffer = await page.pdf({
       format,
       margin: margins,
@@ -252,10 +209,8 @@ export async function generatePdfFromHtml(
       preferCSSPageSize: false,
     });
 
-    // Write PDF file
     await fs.writeFile(outputPath, pdfBuffer);
 
-    // Check file size
     const stats = await fs.stat(outputPath);
     const fileSizeMB = stats.size / (1024 * 1024);
 
@@ -275,7 +230,6 @@ export async function generatePdfFromHtml(
       error instanceof Error ? error : undefined
     );
   } finally {
-    // Close page
     if (page) {
       await page.close().catch(() => {
         // Ignore errors when closing page
@@ -284,25 +238,16 @@ export async function generatePdfFromHtml(
   }
 }
 
-/**
- * Generates PDF from HTML file
- * @param htmlFilePath - Path to HTML file
- * @param options - PDF generation options
- * @returns Path to generated PDF file
- */
 export async function generatePdfFromFile(
   htmlFilePath: string,
   options: PdfGeneratorOptions
 ): Promise<string> {
-  // Check if HTML file exists
   const exists = await fs.pathExists(htmlFilePath);
   if (!exists) {
     throw new PdfGenerationError(`HTML file not found: ${htmlFilePath}`);
   }
 
-  // Read HTML file
   const html = await fs.readFile(htmlFilePath, 'utf-8');
 
-  // Generate PDF from HTML
   return generatePdfFromHtml(html, options);
 }

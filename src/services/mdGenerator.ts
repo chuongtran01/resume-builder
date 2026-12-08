@@ -9,9 +9,6 @@ import type { EnhancedResumeOutput, ChangeDetail } from '@resume-types/enhanceme
 import type { PersonalInfo } from '@resume-types/resume.types';
 import { logger } from '@utils/logger';
 
-/**
- * Error thrown when Markdown file cannot be written
- */
 export class MarkdownWriteError extends Error {
   constructor(message: string, public readonly filePath: string) {
     super(message);
@@ -19,11 +16,6 @@ export class MarkdownWriteError extends Error {
   }
 }
 
-/**
- * Generate a human-readable Markdown report from enhanced resume output
- * @param enhancedOutput - Enhanced resume output with change tracking
- * @returns Markdown report as string
- */
 export function generateMarkdownReport(enhancedOutput: EnhancedResumeOutput): string {
   const { updatedResume, highlightedSkills, changesDetail, changesSummary, suggestions } = enhancedOutput;
 
@@ -73,11 +65,6 @@ export function generateMarkdownReport(enhancedOutput: EnhancedResumeOutput): st
   return sections.join('\n');
 }
 
-/**
- * Format contact information section
- * @param personalInfo - Personal information object
- * @returns Formatted contact info as Markdown
- */
 export function formatContactInfo(personalInfo: PersonalInfo): string {
   const lines: string[] = ['## Contact\n'];
 
@@ -104,11 +91,6 @@ export function formatContactInfo(personalInfo: PersonalInfo): string {
   return lines.join('\n');
 }
 
-/**
- * Format experience changes section
- * @param changesDetail - Array of change details (filtered for experience)
- * @returns Formatted experience changes as Markdown
- */
 export function formatExperienceChanges(changesDetail: ChangeDetail[]): string {
   const sections: string[] = ['## Experience Changes\n'];
 
@@ -124,11 +106,6 @@ export function formatExperienceChanges(changesDetail: ChangeDetail[]): string {
   return sections.join('\n');
 }
 
-/**
- * Format changes detail as a Markdown table
- * @param changesDetail - Array of all change details
- * @returns Formatted changes table as Markdown
- */
 export function formatChangesTable(changesDetail: ChangeDetail[]): string {
   const sections: string[] = ['## Changes Detail\n'];
 
@@ -137,11 +114,9 @@ export function formatChangesTable(changesDetail: ChangeDetail[]): string {
     return sections.join('\n');
   }
 
-  // Create table header
   sections.push('| Original | Enhanced | Section | Type |');
   sections.push('|----------|----------|---------|------|');
 
-  // Add table rows
   changesDetail.forEach(change => {
     const original = escapeMarkdownTableCell(change.old);
     const enhanced = escapeMarkdownTableCell(change.new);
@@ -154,11 +129,6 @@ export function formatChangesTable(changesDetail: ChangeDetail[]): string {
   return sections.join('\n');
 }
 
-/**
- * Escape Markdown special characters for regular text
- * @param text - Text to escape
- * @returns Escaped text
- */
 function escapeMarkdown(text: string): string {
   return text
     .replace(/\|/g, '\\|')
@@ -170,11 +140,6 @@ function escapeMarkdown(text: string): string {
     .replace(/\)/g, '\\)');
 }
 
-/**
- * Escape Markdown special characters for table cells
- * @param text - Text to escape
- * @returns Escaped text safe for table cells
- */
 function escapeMarkdownTableCell(text: string): string {
   // For table cells, we need to escape pipes and newlines
   return text
@@ -184,23 +149,15 @@ function escapeMarkdownTableCell(text: string): string {
     .trim();
 }
 
-/**
- * Write Markdown report to file system
- * @param content - Markdown content to write
- * @param filePath - Path where Markdown file should be written
- * @returns Promise that resolves when file is written
- */
 export async function writeMarkdownReport(content: string, filePath: string): Promise<void> {
   try {
     // Resolve absolute path
     const absolutePath = path.resolve(filePath);
     const outputDir = path.dirname(absolutePath);
 
-    // Ensure output directory exists
     logger.debug(`Ensuring output directory exists: ${outputDir}`);
     await fs.ensureDir(outputDir);
 
-    // Validate that we can write to the directory
     try {
       await fs.access(outputDir, fs.constants.W_OK);
     } catch (error) {
@@ -210,7 +167,6 @@ export async function writeMarkdownReport(content: string, filePath: string): Pr
       );
     }
 
-    // Write Markdown file
     logger.debug(`Writing Markdown report to: ${absolutePath}`);
     await fs.writeFile(absolutePath, content, 'utf8');
 
@@ -227,12 +183,6 @@ export async function writeMarkdownReport(content: string, filePath: string): Pr
   }
 }
 
-/**
- * Generate and write Markdown report in one step
- * @param enhancedOutput - Enhanced resume output with change tracking
- * @param filePath - Path where Markdown file should be written
- * @returns Promise that resolves when file is written
- */
 export async function generateAndWriteMarkdownReport(
   enhancedOutput: EnhancedResumeOutput,
   filePath: string

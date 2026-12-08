@@ -13,45 +13,28 @@ import { validateAtsCompliance, type AtsValidationResult } from '@services/atsVa
 import { logger } from '@utils/logger';
 import * as fs from 'fs-extra';
 
-/**
- * Output format options
- */
 export type OutputFormat = 'pdf' | 'html';
 
-/**
- * Generator options
- */
 export interface GeneratorOptions {
-  /** Output format (default: 'pdf') */
+  /** Default: 'pdf' */
   format?: OutputFormat;
-  /** Whether to run ATS validation */
   validate?: boolean;
 }
 
-/**
- * Generator result
- */
 export interface GeneratorResult {
-  /** Path to generated file */
   outputPath: string;
-  /** Format of generated file */
   format: OutputFormat;
-  /** Template used */
   template: string;
-  /** File size in bytes */
+  /** Bytes */
   fileSize: number;
-  /** ATS validation result (if validation was enabled) */
+  /** Present only when validation was requested */
   atsValidation?: AtsValidationResult;
-  /** Warnings from generation process */
   warnings: string[];
 }
 
 /**
- * Autofit resume to fit on one page using binary search
- * Scales typography values (font sizes and line-heights) using a multiplier
- * @param resume - Resume data object
- * @param template - Template instance to render with
- * @returns HTML string with optimal multiplier applied
+ * Binary-searches a typography multiplier (font sizes and line heights, 9pt to
+ * 11pt) for the largest size that fits on one page. Returns the rendered HTML.
  */
 async function autofitResumeToPage(
   resume: Resume,
@@ -59,11 +42,10 @@ async function autofitResumeToPage(
 ): Promise<string> {
   const MIN_MULTIPLIER = 0.818; // 9pt / 11pt
   const MAX_MULTIPLIER = 1.0;
-  const MULTIPLIER_STEP = 0.023; // ~0.25pt steps for rounding precision
-  const EPSILON = 0.001; // Small value for bound increments to prevent infinite loops
-  const MAX_ITERATIONS = 20; // Safety limit for binary search
+  const MULTIPLIER_STEP = 0.023; // ~0.25pt
+  const EPSILON = 0.001; // bound increment, prevents an infinite loop
+  const MAX_ITERATIONS = 20;
 
-  // Create a single page for all calculations (performance optimization)
   const browser = await getBrowser();
   if (!browser) {
     throw new Error('Browser instance not available');
@@ -71,27 +53,23 @@ async function autofitResumeToPage(
   const page = await browser.newPage();
 
   try {
-    // Setup viewport once (reused for all calculations)
     await page.setViewport({
       width: 816, // Letter width at 96 DPI
       height: 1056, // Letter height at 96 DPI
       deviceScaleFactor: 1,
     });
 
-    // Render initial HTML with multiplier 1.0 (11pt base)
     const html = template.render(resume, { multiplier: MAX_MULTIPLIER });
 
-    // Check initial page count (reuse page)
     logger.debug('Checking initial page count...');
-    const initialCount = await calculatePageCount(html, page); // Pass page as required parameter
+    const initialCount = await calculatePageCount(html, page);
     logger.debug(`Initial page count: ${initialCount.pageCount}`);
 
     if (initialCount.pageCount <= 1) {
       logger.debug('Resume already fits on one page at 11pt - skipping autofit');
-      return html; // Already fits at 11pt - early exit!
+      return html;
     }
 
-    // Helper to round to nearest step
     const roundToStep = (mult: number): number => {
       return Math.round(mult / MULTIPLIER_STEP) * MULTIPLIER_STEP;
     };
@@ -104,38 +82,33 @@ async function autofitResumeToPage(
 
     logger.debug(`Starting binary search autofit (range: ${MIN_MULTIPLIER} to ${MAX_MULTIPLIER})`);
 
-    // Binary search with page reuse (performance optimization)
     while (high >= low && iterations < MAX_ITERATIONS) {
       iterations++;
       const mid = roundToStep((low + high) / 2);
 
-      // Ensure mid is within bounds
       if (mid < low || mid > high) {
         break;
       }
 
       logger.debug(`Iteration ${iterations}: Trying multiplier ${mid.toFixed(3)} (≈${(11 * mid).toFixed(1)}pt)`);
 
-      // Re-render template with new multiplier
       const updatedHtml = template.render(resume, { multiplier: mid });
 
-      // Reuse the same page for calculation (no page creation overhead)
-      const result = await calculatePageCount(updatedHtml, page); // Pass page as required parameter
+      const result = await calculatePageCount(updatedHtml, page);
 
       logger.debug(`  Page count: ${result.pageCount}`);
 
       if (result.pageCount <= 1) {
         bestMultiplier = mid;
         bestHtml = updatedHtml;
-        low = mid + EPSILON; // Try larger multiplier (to find maximum that fits)
+        low = mid + EPSILON; // look for a larger multiplier that still fits
         logger.debug(`  ✓ Fits! Trying larger multiplier...`);
       } else {
-        high = Math.max(mid - EPSILON, low); // Ensure high doesn't go below low
+        high = Math.max(mid - EPSILON, low);
         logger.debug(`  ✗ Doesn't fit, trying smaller multiplier...`);
       }
     }
 
-    // Check if the best result from binary search still doesn't fit
     const bestResult = await calculatePageCount(bestHtml, page);
     if (bestResult.pageCount > 1) {
       logger.debug(`Binary search result still doesn't fit (${bestResult.pageCount} pages). Trying minimum multiplier ${MIN_MULTIPLIER.toFixed(3)} (≈${(11 * MIN_MULTIPLIER).toFixed(1)}pt)...`);
@@ -166,21 +139,12 @@ async function autofitResumeToPage(
     return bestHtml;
   } catch (error) {
     logger.error(`Autofit failed: ${error instanceof Error ? error.message : String(error)}`);
-    // Fall back to original HTML if autofit fails
     return template.render(resume, { multiplier: MAX_MULTIPLIER });
   } finally {
-    // Clean up page once at the end (caller's responsibility)
     await page.close();
   }
 }
 
-/**
- * Generates resume from JSON file
- * @param resumePath - Path to resume.json file
- * @param outputPath - Path for output file
- * @param options - Generator options
- * @returns Generator result
- */
 export async function generateResumeFromFile(
   resumePath: string,
   outputPath: string,
@@ -191,19 +155,15 @@ export async function generateResumeFromFile(
     validate: runValidation = false,
   } = options;
 
-
-  // Parse resume
   logger.debug('Parsing resume...');
   const resume = await parseResume({
     resumePath,
     validate: true,
   });
 
-  // Get template
   logger.debug(`Selecting template: ${atsTemplate.name}`);
   const template = atsTemplate;
 
-  // Run ATS validation if requested
   let atsValidation: AtsValidationResult | undefined;
   const warnings: string[] = [];
 
@@ -217,7 +177,6 @@ export async function generateResumeFromFile(
     }
   }
 
-  // Generate HTML with autofit for PDF, or direct render for HTML
   let html: string;
   if (outputFormat === 'pdf') {
     logger.debug('Rendering template with autofit to fit on one page...');
@@ -227,12 +186,10 @@ export async function generateResumeFromFile(
     html = template.render(resume);
   }
 
-  // Generate output based on format
   let finalOutputPath: string;
   let fileSize: number;
 
   if (outputFormat === 'html') {
-    // Generate HTML file
     logger.debug('Generating HTML file...');
     finalOutputPath = await generateHtmlFile(html, {
       outputPath,
@@ -242,7 +199,6 @@ export async function generateResumeFromFile(
     const stats = await fs.stat(finalOutputPath);
     fileSize = stats.size;
   } else {
-    // Generate PDF file
     logger.debug('Generating PDF file...');
     finalOutputPath = await generatePdfFromHtml(html, {
       outputPath,
@@ -251,7 +207,6 @@ export async function generateResumeFromFile(
     const stats = await fs.stat(finalOutputPath);
     fileSize = stats.size;
 
-    // Warn if PDF is too large
     const fileSizeMB = fileSize / (1024 * 1024);
     if (fileSizeMB > 2) {
       warnings.push(
@@ -259,7 +214,6 @@ export async function generateResumeFromFile(
       );
     }
   }
-
 
   return {
     outputPath: finalOutputPath,
@@ -271,13 +225,6 @@ export async function generateResumeFromFile(
   };
 }
 
-/**
- * Generates resume from Resume object (useful for API)
- * @param resume - Resume object
- * @param outputPath - Path for output file
- * @param options - Generator options
- * @returns Generator result
- */
 export async function generateResumeFromObject(
   resume: Resume,
   outputPath: string,
@@ -288,12 +235,9 @@ export async function generateResumeFromObject(
     validate: runValidation = false,
   } = options;
 
-
-  // Get template
   logger.debug(`Selecting template: ${atsTemplate.name}`);
   const template = atsTemplate;
 
-  // Run ATS validation if requested
   let atsValidation: AtsValidationResult | undefined;
   const warnings: string[] = [];
 
@@ -307,7 +251,6 @@ export async function generateResumeFromObject(
     }
   }
 
-  // Generate HTML with autofit for PDF, or direct render for HTML
   let html: string;
   if (outputFormat === 'pdf') {
     logger.debug('Rendering template with autofit to fit on one page...');
@@ -317,12 +260,10 @@ export async function generateResumeFromObject(
     html = template.render(resume);
   }
 
-  // Generate output based on format
   let finalOutputPath: string;
   let fileSize: number;
 
   if (outputFormat === 'html') {
-    // Generate HTML file
     logger.debug('Generating HTML file...');
     finalOutputPath = await generateHtmlFile(html, {
       outputPath,
@@ -332,7 +273,6 @@ export async function generateResumeFromObject(
     const stats = await fs.stat(finalOutputPath);
     fileSize = stats.size;
   } else {
-    // Generate PDF file
     logger.debug('Generating PDF file...');
     finalOutputPath = await generatePdfFromHtml(html, {
       outputPath,
@@ -341,7 +281,6 @@ export async function generateResumeFromObject(
     const stats = await fs.stat(finalOutputPath);
     fileSize = stats.size;
 
-    // Warn if PDF is too large
     const fileSizeMB = fileSize / (1024 * 1024);
     if (fileSizeMB > 2) {
       warnings.push(
@@ -349,7 +288,6 @@ export async function generateResumeFromObject(
       );
     }
   }
-
 
   return {
     outputPath: finalOutputPath,
@@ -361,23 +299,14 @@ export async function generateResumeFromObject(
   };
 }
 
-/**
- * Generates HTML string from Resume object
- * @param resume - Resume object
- * @param options - Generator options
- * @returns HTML string
- */
 // Kept async so callers get a Promise and thrown errors surface as rejections.
 // eslint-disable-next-line @typescript-eslint/require-await
 export async function generateResumeHtml(
   resume: Resume
 ): Promise<string> {
-  // Get template
   const template = atsTemplate;
 
-  // Render template to HTML
   const html = template.render(resume);
 
-  // Validate and return HTML string
   return generateHtmlString(html, true);
 }

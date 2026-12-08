@@ -1,13 +1,8 @@
-/**
- * Helper functions for template validation and common operations
- */
+/** Helper functions for template validation and common operations */
 
 import type { ValidationResult } from '@resume-types/template.types';
 import type { Resume } from '@resume-types/resume.types';
 
-/**
- * Create a validation result
- */
 export function createValidationResult(
   isValid: boolean,
   errors: string[] = [],
@@ -20,14 +15,10 @@ export function createValidationResult(
   };
 }
 
-/**
- * Validate that required sections are present
- */
 export function validateRequiredSections(resume: Resume): ValidationResult {
   const errors: string[] = [];
   const warnings: string[] = [];
 
-  // Check required sections
   if (!resume.personalInfo) {
     errors.push('personalInfo section is required');
   }
@@ -36,7 +27,6 @@ export function validateRequiredSections(resume: Resume): ValidationResult {
     errors.push('experience section is required and must contain at least one entry');
   }
 
-  // Check optional but recommended sections
   if (!resume.summary) {
     warnings.push('summary section is recommended for better ATS compatibility');
   }
@@ -52,17 +42,13 @@ export function validateRequiredSections(resume: Resume): ValidationResult {
   return createValidationResult(errors.length === 0, errors, warnings);
 }
 
-/**
- * Validate date formats (YYYY-MM or YYYY-MM-DD)
- */
+/** YYYY-MM or YYYY-MM-DD */
 export function validateDateFormat(date: string): boolean {
   const dateRegex = /^\d{4}-\d{2}(-\d{2})?$/;
   return dateRegex.test(date) || date === 'Present';
 }
 
-/**
- * Validate education date formats (YYYY or YYYY-MM)
- */
+/** YYYY or YYYY-MM */
 export function validateEducationDateFormat(
   date: string,
   allowPresent = false
@@ -71,9 +57,6 @@ export function validateEducationDateFormat(
   return dateRegex.test(date) || (allowPresent && date === 'Present');
 }
 
-/**
- * Validate that bullet points are not too long
- */
 export function validateBulletPoints(
   bulletPoints: string[],
   maxLength = 150
@@ -89,19 +72,15 @@ export function validateBulletPoints(
   return warnings;
 }
 
-/**
- * Base template validation that all templates can use
- */
+/** Base template validation that all templates can use */
 export function baseTemplateValidation(resume: Resume): ValidationResult {
   const errors: string[] = [];
   const warnings: string[] = [];
 
-  // Validate required sections
   const sectionValidation = validateRequiredSections(resume);
   errors.push(...sectionValidation.errors);
   warnings.push(...sectionValidation.warnings);
 
-  // Validate experience dates
   if (resume.experience) {
     resume.experience.forEach((exp, index) => {
       if (!validateDateFormat(exp.startDate)) {
@@ -115,7 +94,6 @@ export function baseTemplateValidation(resume: Resume): ValidationResult {
         );
       }
 
-      // Validate bullet points
       if (exp.bulletPoints) {
         const bulletWarnings = validateBulletPoints(exp.bulletPoints);
         warnings.push(...bulletWarnings);
@@ -123,7 +101,6 @@ export function baseTemplateValidation(resume: Resume): ValidationResult {
     });
   }
 
-  // Validate education dates
   if (resume.education) {
     const educationArray = Array.isArray(resume.education) ? resume.education : [];
 
@@ -153,9 +130,6 @@ export function baseTemplateValidation(resume: Resume): ValidationResult {
   return createValidationResult(errors.length === 0, errors, warnings);
 }
 
-/**
- * Escape HTML special characters
- */
 export function escapeHtml(text: string): string {
   const map: Record<string, string> = {
     '&': '&amp;',
@@ -167,9 +141,7 @@ export function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (m) => map[m] || m);
 }
 
-/**
- * Format date for display (YYYY-MM -> Month YYYY)
- */
+/** Format date for display (YYYY-MM -> Month YYYY) */
 export function formatDate(date: string): string {
   if (date === 'Present') {
     return 'Present';
@@ -205,9 +177,7 @@ export function formatDate(date: string): string {
   return date;
 }
 
-/**
- * Format education dates while preserving user-provided precision.
- */
+/** Format education dates while preserving user-provided precision. */
 export function formatEducationDate(date: string): string {
   if (date === 'Present') {
     return 'Present';
@@ -220,9 +190,7 @@ export function formatEducationDate(date: string): string {
   return formatDate(date);
 }
 
-/**
- * Whether a YYYY or YYYY-MM education date is after the current month.
- */
+/** Whether a YYYY or YYYY-MM education date is after the current month. */
 function isFutureEducationDate(date: string, now: Date = new Date()): boolean {
   const match = /^(\d{4})(?:-(\d{2}))?$/.exec(date);
   if (!match) {
@@ -234,9 +202,7 @@ function isFutureEducationDate(date: string, now: Date = new Date()): boolean {
   return year * 12 + month > now.getFullYear() * 12 + now.getMonth() + 1;
 }
 
-/**
- * Format an education date range. A future end date renders as "Expected <date>".
- */
+/** Format an education date range. A future end date renders as "Expected <date>". */
 export function formatEducationDateRange(startDate?: string, endDate?: string): string {
   if (endDate && isFutureEducationDate(endDate)) {
     return `Expected ${formatEducationDate(endDate)}`;

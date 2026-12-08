@@ -21,9 +21,6 @@ import {
   renderCourses,
 } from './sections';
 
-/**
- * ATS template implementation
- */
 export const atsTemplate: ResumeTemplate = {
   name: 'ats',
   description: 'ATS-safe single-column template with clean styling and Times New Roman font',

@@ -7,9 +7,6 @@ import * as fs from 'fs-extra';
 import { logger } from '@utils/logger';
 import type { Resume } from '@resume-types/resume.types';
 
-/**
- * Error thrown when a file is not found
- */
 export class FileNotFoundError extends Error {
   constructor(filePath: string) {
     super(`File not found: ${filePath}`);
@@ -17,9 +14,6 @@ export class FileNotFoundError extends Error {
   }
 }
 
-/**
- * Error thrown when JSON parsing fails
- */
 export class InvalidJsonError extends Error {
   constructor(filePath: string, originalError: Error) {
     super(`Invalid JSON in file ${filePath}: ${originalError.message}`);
@@ -28,9 +22,6 @@ export class InvalidJsonError extends Error {
   }
 }
 
-/**
- * Error thrown when required fields are missing
- */
 export class MissingRequiredFieldError extends Error {
   constructor(field: string) {
     super(`Missing required field: ${field}`);
@@ -38,9 +29,6 @@ export class MissingRequiredFieldError extends Error {
   }
 }
 
-/**
- * Error thrown when resume validation fails
- */
 export class ResumeValidationError extends Error {
   constructor(message: string, public readonly errors: string[]) {
     super(message);
@@ -48,25 +36,14 @@ export class ResumeValidationError extends Error {
   }
 }
 
-/**
- * Options for parsing resume
- */
 export interface ParseResumeOptions {
-  /** Path to resume.json file */
   resumePath: string;
-  /** Whether to validate required fields */
   validate?: boolean;
 }
 
-/**
- * Validates that required fields are present in resume
- * @param resume - Resume object to validate
- * @returns Array of validation errors (empty if valid)
- */
 export function validateResume(resume: Partial<Resume>): string[] {
   const errors: string[] = [];
 
-  // Check personalInfo
   if (!resume.personalInfo) {
     errors.push('personalInfo is required');
   } else {
@@ -79,7 +56,6 @@ export function validateResume(resume: Partial<Resume>): string[] {
     }
   }
 
-  // Check experience
   if (!resume.experience || !Array.isArray(resume.experience)) {
     errors.push('experience is required and must be an array');
   } else if (resume.experience.length === 0) {
@@ -116,8 +92,6 @@ export function validateResume(resume: Partial<Resume>): string[] {
 
 /**
  * Parses a resume.json file and validates it
- * @param options - Parse options
- * @returns Parsed Resume object
  * @throws {FileNotFoundError} If resume file doesn't exist}
  * @throws {InvalidJsonError} If JSON is invalid
  * @throws {ResumeValidationError} If validation fails
@@ -129,13 +103,11 @@ export async function parseResume(
 
   logger.debug(`Parsing resume from: ${resumePath}`);
 
-  // Check if file exists
   const exists = await fs.pathExists(resumePath);
   if (!exists) {
     throw new FileNotFoundError(resumePath);
   }
 
-  // Read and parse JSON
   let rawResume: unknown;
   try {
     const content = await fs.readFile(resumePath, 'utf-8');
@@ -149,7 +121,6 @@ export async function parseResume(
 
   const resolvedResume = rawResume as Resume;
 
-  // Validate required fields
   if (validate) {
     const validationErrors = validateResume(resolvedResume);
     if (validationErrors.length > 0) {

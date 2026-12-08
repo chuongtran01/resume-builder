@@ -1,6 +1,4 @@
-/**
- * CSS for the ATS template
- */
+/** CSS for the ATS template */
 
 /**
  * Get CSS styles for the ATS template

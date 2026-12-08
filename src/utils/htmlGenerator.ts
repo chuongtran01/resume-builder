@@ -7,21 +7,12 @@ import * as fs from 'fs-extra';
 import * as path from 'path';
 import { logger } from '@utils/logger';
 
-/**
- * Options for HTML generation
- */
 export interface HtmlGeneratorOptions {
-  /** Output file path */
   outputPath: string;
-  /** Whether to validate HTML */
   validate?: boolean;
-  /** Whether to format/beautify HTML */
   format?: boolean;
 }
 
-/**
- * Error thrown when HTML validation fails
- */
 export class HtmlValidationError extends Error {
   constructor(message: string) {
     super(`HTML validation failed: ${message}`);
@@ -29,35 +20,25 @@ export class HtmlValidationError extends Error {
   }
 }
 
-/**
- * Validates basic HTML structure
- * @param html - HTML string to validate
- * @returns True if HTML appears valid
- */
 export function validateHtml(html: string): { isValid: boolean; errors: string[] } {
   const errors: string[] = [];
 
-  // Check for DOCTYPE
   if (!html.includes('<!DOCTYPE')) {
     errors.push('Missing DOCTYPE declaration');
   }
 
-  // Check for html tag
   if (!html.includes('<html')) {
     errors.push('Missing <html> tag');
   }
 
-  // Check for head tag
   if (!html.includes('<head')) {
     errors.push('Missing <head> tag');
   }
 
-  // Check for body tag
   if (!html.includes('<body')) {
     errors.push('Missing <body> tag');
   }
 
-  // Check for closing tags
   if ((html.match(/<html/g) || []).length !== (html.match(/<\/html>/g) || []).length) {
     errors.push('Mismatched <html> tags');
   }
@@ -76,11 +57,6 @@ export function validateHtml(html: string): { isValid: boolean; errors: string[]
   };
 }
 
-/**
- * Formats HTML for better readability (basic formatting)
- * @param html - HTML string to format
- * @returns Formatted HTML string
- */
 export function formatHtml(html: string): string {
   // Basic HTML formatting - add newlines after major tags
   let formatted = html
@@ -99,12 +75,6 @@ export function formatHtml(html: string): string {
   return formatted.trim();
 }
 
-/**
- * Generates a standalone HTML file from template HTML
- * @param html - HTML string from template
- * @param options - Generation options
- * @returns Path to generated HTML file
- */
 export async function generateHtmlFile(
   html: string,
   options: HtmlGeneratorOptions
@@ -113,7 +83,6 @@ export async function generateHtmlFile(
 
   logger.debug(`Generating HTML file: ${outputPath}`);
 
-  // Validate HTML if requested
   if (validate) {
     const validation = validateHtml(html);
     if (!validation.isValid) {
@@ -124,11 +93,9 @@ export async function generateHtmlFile(
   // Format HTML if requested
   const finalHtml = format ? formatHtml(html) : html;
 
-  // Ensure output directory exists
   const outputDir = path.dirname(outputPath);
   await fs.ensureDir(outputDir);
 
-  // Write HTML file
   await fs.writeFile(outputPath, finalHtml, 'utf-8');
 
   logger.debug(`HTML file generated successfully: ${outputPath}`);
@@ -139,12 +106,8 @@ export async function generateHtmlFile(
 /**
  * Generates HTML string (doesn't write to file)
  * Useful for API responses
- * @param html - HTML string from template
- * @param validate - Whether to validate HTML
- * @returns Validated/formatted HTML string
  */
 export function generateHtmlString(html: string, validate = true): string {
-  // Validate HTML if requested
   if (validate) {
     const validation = validateHtml(html);
     if (!validation.isValid) {

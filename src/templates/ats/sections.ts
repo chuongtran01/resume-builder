@@ -1,13 +1,8 @@
-/**
- * HTML renderers for each section of the ATS template
- */
+/** HTML renderers for each section of the ATS template */
 
 import type { Resume } from '@resume-types/resume.types';
 import { escapeHtml, formatEducationDateRange, formatDate } from '../templateHelpers';
 
-/**
- * Render header with personal information
- */
 export function renderHeader(resume: Resume): string {
   const { personalInfo } = resume;
   const contactParts: string[] = [];
@@ -36,9 +31,6 @@ export function renderHeader(resume: Resume): string {
   `;
 }
 
-/**
- * Render summary section
- */
 export function renderSummary(summary: string): string {
   return `
     <div class="section">
@@ -47,9 +39,6 @@ export function renderSummary(summary: string): string {
   `;
 }
 
-/**
- * Render experience section
- */
 export function renderExperience(experience: Resume['experience']): string {
   if (!experience || experience.length === 0) {
     return '';
@@ -88,9 +77,6 @@ export function renderExperience(experience: Resume['experience']): string {
   `;
 }
 
-/**
- * Render education section
- */
 export function renderEducation(education: Resume['education']): string {
   if (!education) {
     return '';
@@ -112,9 +98,6 @@ export function renderEducation(education: Resume['education']): string {
   `;
 }
 
-/**
- * Render a single education item
- */
 function renderEducationItem(edu: {
   institution: string;
   degree: string;
@@ -151,9 +134,6 @@ function renderEducationItem(edu: {
   `;
 }
 
-/**
- * Render skills section
- */
 export function renderSkills(skills: Resume['skills']): string {
   if (!skills || typeof skills !== 'object' || !skills.categories) {
     return '';
@@ -182,9 +162,6 @@ export function renderSkills(skills: Resume['skills']): string {
   `;
 }
 
-/**
- * Render certifications section
- */
 export function renderCertifications(certifications: Resume['certifications']): string {
   if (!certifications || !Array.isArray(certifications)) {
     return '';
@@ -217,9 +194,6 @@ export function renderCertifications(certifications: Resume['certifications']): 
   `;
 }
 
-/**
- * Render projects section
- */
 export function renderProjects(projects: Resume['projects']): string {
   if (!projects || !Array.isArray(projects)) {
     return '';
@@ -266,9 +240,6 @@ export function renderProjects(projects: Resume['projects']): string {
   `;
 }
 
-/**
- * Render languages section
- */
 export function renderLanguages(languages: Resume['languages']): string {
   if (!languages || !Array.isArray(languages)) {
     return '';
@@ -297,9 +268,6 @@ export function renderLanguages(languages: Resume['languages']): string {
   `;
 }
 
-/**
- * Render awards section
- */
 export function renderAwards(awards: Resume['awards']): string {
   if (!awards || !Array.isArray(awards)) {
     return '';
@@ -328,9 +296,6 @@ export function renderAwards(awards: Resume['awards']): string {
   `;
 }
 
-/**
- * Render courses section
- */
 export function renderCourses(courses: Resume['courses']): string {
   if (!courses || !Array.isArray(courses)) {
     return '';

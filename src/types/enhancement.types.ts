@@ -1,22 +1,10 @@
-/**
- * Type definitions for AI enhancement service (Phase 2)
- */
-
 import type { Resume } from '@resume-types/resume.types';
 
-/**
- * Improvement suggestion
- */
 export interface Improvement {
-  /** Type of improvement */
   type: 'bulletPoint' | 'summary' | 'skill' | 'keyword';
-  /** Section where improvement applies */
   section: string;
-  /** Original text/content */
   original: string;
-  /** Suggested replacement */
   suggested: string;
-  /** Reason for the suggestion */
   reason: string;
 }
 
@@ -31,35 +19,22 @@ export interface ImprovementNote {
   reason: string;
 }
 
-/**
- * Keyword suggestion
- */
 export interface KeywordSuggestion {
-  /** Suggested keyword */
   keyword: string;
-  /** Category of the keyword */
   category: string;
-  /** Suggested placement locations in resume */
+  /** Resume sections where the keyword could go */
   suggestedPlacement: string[];
-  /** Importance level */
   importance: 'high' | 'medium' | 'low';
 }
 
-/**
- * ATS score information
- */
+/** Scores are 0-100 */
 export interface AtsScore {
-  /** Score before enhancement (0-100) */
   before: number;
-  /** Score after enhancement (0-100) */
   after: number;
-  /** Improvement amount */
   improvement: number;
 }
 
-/**
- * Coverage of one group of job skills by the resume
- */
+/** Coverage of one group of job skills by the resume */
 export interface CoverageStat {
   /** Number of skills the job lists in this group */
   total: number;
@@ -73,70 +48,44 @@ export interface CoverageStat {
   missing: string[];
 }
 
-/**
- * How well the resume covers the job's stated skills
- */
+/** How well the resume covers the job's stated skills */
 export interface KeywordCoverage {
   required: CoverageStat;
   preferred: CoverageStat;
 }
 
-/**
- * Enhancement result from AI service
- */
 export interface EnhancementResult {
-  /** Original resume data */
   originalResume: Resume;
-  /** Enhanced resume data */
   enhancedResume: Resume;
-  /** List of improvement suggestions */
   improvements: Improvement[];
-  /** Keyword suggestions */
   keywordSuggestions: KeywordSuggestion[];
-  /** Missing skills detected */
+  /** Required skills the enhanced resume still does not mention */
   missingSkills: string[];
   /** ATS formatting/structure score (does not measure job match) */
   atsScore: AtsScore;
   /** Job-match measure: which required/preferred skills the resume mentions */
   keywordCoverage: KeywordCoverage;
-  /** General recommendations */
   recommendations: string[];
   /** Edits the model proposed that were dropped (unsupported claims, out of scope, invalid) */
   rejectedEdits: Array<{ path: string; reason: string }>;
 }
 
-/**
- * Change detail tracking for resume enhancements
- * Tracks individual changes made during enhancement process
- */
+/** One before/after change shown in the report */
 export interface ChangeDetail {
-  /** Original text/content before enhancement */
   old: string;
-  /** Enhanced/replaced text/content after enhancement */
   new: string;
-  /** Section where change occurred (e.g., "experience", "skills") */
   section?: string;
-  /** Type of change made */
   type?: 'bulletPoint' | 'skill' | 'summary' | 'keyword';
 }
 
-/**
- * Enhanced resume output structure
- * Contains the enhanced resume along with change tracking metadata
- */
+/** The enhanced resume plus what the Markdown report needs */
 export interface EnhancedResumeOutput {
-  /** The enhanced resume object */
   updatedResume: Resume;
-  /** List of general suggestions for improvement */
   suggestions: string[];
-  /** Skills highlighted as important for the job */
+  /** High-importance job keywords that the enhanced resume contains */
   highlightedSkills: string[];
-  /** Human-readable summary of all changes made */
   changesSummary: string;
-  /** Detailed list of all changes (old → new) */
   changesDetail: ChangeDetail[];
-  /** Path to generated PDF file */
   pdfPath: string;
-  /** Path to generated Markdown report */
   mdPath: string;
 }
