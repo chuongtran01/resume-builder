@@ -130,10 +130,7 @@ export function createAIClient(config: AIClientConfig): ResumeAIClient {
   }
 
   async function reviewResume(request: ReviewRequest): Promise<ReviewResponse> {
-    const promptMessages = buildReviewPromptMessages({
-      resume: request.resume,
-      jobInfo: request.jobInfo,
-    });
+    const promptMessages = buildReviewPromptMessages(request);
 
     const result = await generateText({
       model: config.model,
@@ -157,12 +154,7 @@ export function createAIClient(config: AIClientConfig): ResumeAIClient {
   }
 
   async function modifyResume(request: ModifyRequest): Promise<ModifyResponse> {
-    const promptMessages = buildModifyPromptMessages({
-      resume: request.resume,
-      jobInfo: request.jobInfo,
-      reviewResult: request.reviewResult,
-      validationFeedback: request.validationFeedback,
-    });
+    const promptMessages = buildModifyPromptMessages(request);
 
     const result = await generateText({
       model: config.model,
