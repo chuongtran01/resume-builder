@@ -3,7 +3,7 @@
  */
 
 import { buildEnhancementResult } from '../../../src/services/ai/enhancementResultBuilder';
-import type { AIResponse } from '../../../src/services/ai/ai.types';
+import type { ModifyResponse } from '../../../src/services/ai/types';
 import type { Resume } from '../../../src/types/resume.types';
 import type { ParsedJobDescription } from '../../../src/types/job.types';
 
@@ -65,7 +65,7 @@ describe('enhancementResultBuilder', () => {
   };
 
   it('filters sections that were not present in the original resume', () => {
-    const response: AIResponse = {
+    const response: ModifyResponse = {
       enhancedResume: {
         ...originalResume,
         awards: [
@@ -87,7 +87,7 @@ describe('enhancementResultBuilder', () => {
   });
 
   it('preserves original optional sections when AI omits them', () => {
-    const response: AIResponse = {
+    const response: ModifyResponse = {
       enhancedResume: {
         personalInfo: originalResume.personalInfo,
         experience: originalResume.experience,
@@ -104,7 +104,7 @@ describe('enhancementResultBuilder', () => {
   });
 
   it('builds metadata from enhanced resume changes', () => {
-    const response: AIResponse = {
+    const response: ModifyResponse = {
       enhancedResume: {
         ...originalResume,
         experience: [
@@ -135,7 +135,7 @@ describe('enhancementResultBuilder', () => {
   });
 
   it('takes before/after text from the real diff and only the reason from the AI', () => {
-    const response: AIResponse = {
+    const response: ModifyResponse = {
       enhancedResume: { ...originalResume, summary: 'React-focused software engineer' },
       improvements: [
         { type: 'summary', section: 'summary', reason: 'Use the AI-provided reason' },
@@ -156,7 +156,7 @@ describe('enhancementResultBuilder', () => {
   });
 
   it('drops AI improvements for changes that were not made and defaults missing reasons', () => {
-    const response: AIResponse = {
+    const response: ModifyResponse = {
       enhancedResume: { ...originalResume, summary: 'React-focused software engineer' },
       improvements: [
         { type: 'bulletPoint', section: 'experience[0].bulletPoints[0]', reason: 'Never actually changed' },

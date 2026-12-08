@@ -9,8 +9,8 @@ import {
   NetworkError,
   RateLimitError,
   TimeoutError,
-} from '../../../src/services/ai/provider.types';
-import type { ReviewRequest } from '../../../src/services/ai/ai.types';
+} from '../../../src/services/ai/errors';
+import type { ReviewRequest } from '../../../src/services/ai/types';
 import type { Resume } from '../../../src/types/resume.types';
 import type { ParsedJobDescription } from '../../../src/types/job.types';
 import { generateText, APICallError, RetryError } from 'ai';
@@ -123,7 +123,6 @@ describe('createAISdkResumeClient', () => {
     const response = await generator.reviewResume(request);
 
     expect(response.reviewResult.strengths).toEqual(['Clear experience']);
-    expect(response.tokensUsed).toBe(140);
     expect(mockGenerateText).toHaveBeenCalledWith(
       expect.objectContaining({
         model: 'google/gemini-3-flash',
@@ -172,7 +171,6 @@ describe('createAISdkResumeClient', () => {
     expect(response.improvements).toEqual([
       { type: 'bulletPoint', section: 'experience[0].bulletPoints[0]', reason: 'Clearer scope' },
     ]);
-    expect(response.tokensUsed).toBe(200);
     expect(mockGenerateText).toHaveBeenCalledWith(
       expect.objectContaining({
         system: expect.stringContaining('expert resume writer'),
@@ -199,17 +197,6 @@ describe('createAISdkResumeClient', () => {
 
     expect(response.enhancedResume).toEqual(resume);
     expect(response.improvements).toEqual([]);
-  });
-
-  it('requires a review result before modify generation', async () => {
-    const generator = createAISdkResumeClient({
-      model: 'google/gemini-3-flash',
-    });
-
-    await expect(generator.modifyResume({ resume, jobInfo })).rejects.toThrow(
-      'Review result is required for modifyResume'
-    );
-    expect(mockGenerateText).not.toHaveBeenCalled();
   });
 
   describe('timeout, retries and error mapping', () => {

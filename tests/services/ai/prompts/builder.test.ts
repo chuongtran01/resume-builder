@@ -10,7 +10,7 @@ import {
 import type { PromptContext } from '../../../../src/services/ai/prompts/types';
 import type { Resume } from '../../../../src/types/resume.types';
 import type { ParsedJobDescription } from '../../../../src/types/job.types';
-import type { ReviewResult } from '../../../../src/services/ai/provider.types';
+import type { ReviewResult } from '../../../../src/services/ai/types';
 
 describe('Prompt Builder', () => {
   const sampleResume: Resume = {

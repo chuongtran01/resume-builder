@@ -9,7 +9,7 @@
 
 import type { ImprovementNote } from '@resume-types/enhancement.types';
 import type { Resume } from '@resume-types/resume.types';
-import type { PrioritizedAction } from '@services/ai/ai.types';
+import type { PrioritizedAction } from '@services/ai/types';
 
 export type ResumeChangeOp = 'replace' | 'add' | 'reorder';
 

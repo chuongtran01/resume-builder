@@ -5,32 +5,6 @@
 import type { Resume } from '@resume-types/resume.types';
 
 /**
- * Enhancement focus areas
- */
-export type EnhancementFocusArea =
-  | 'keywords'
-  | 'bulletPoints'
-  | 'skills'
-  | 'summary';
-
-/**
- * Enhancement tone options
- */
-export type EnhancementTone = 'professional' | 'technical' | 'leadership';
-
-/**
- * Enhancement options for AI service
- */
-export interface EnhancementOptions {
-  /** Focus areas for enhancement */
-  focusAreas?: EnhancementFocusArea[];
-  /** Desired tone for enhancements */
-  tone?: EnhancementTone;
-  /** Maximum number of suggestions to return */
-  maxSuggestions?: number;
-}
-
-/**
  * Improvement suggestion
  */
 export interface Improvement {
@@ -163,22 +137,4 @@ export interface EnhancedResumeOutput {
   pdfPath: string;
   /** Path to generated Markdown report */
   mdPath: string;
-}
-
-/**
- * AI enhancement service interface
- */
-export interface ResumeEnhancementService {
-  /**
-   * Enhance resume based on job description
-   * @param resume - Original resume data
-   * @param jobDescription - Job description to match against
-   * @param options - Enhancement options
-   * @returns Promise resolving to enhancement result
-   */
-  enhanceResume(
-    resume: Resume,
-    jobDescription: string,
-    options?: EnhancementOptions
-  ): Promise<EnhancementResult>;
 }

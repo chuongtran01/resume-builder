@@ -1,16 +1,6 @@
 /**
- * AI client metadata and shared error types.
+ * Errors raised by the AI client.
  */
-
-export type {
-  AIRequest,
-  AIResponse,
-  EnhancementPrompt,
-  PrioritizedAction,
-  ReviewRequest,
-  ReviewResponse,
-  ReviewResult,
-} from './ai.types';
 
 /**
  * Base error class for AI client errors

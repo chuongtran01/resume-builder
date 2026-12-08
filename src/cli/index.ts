@@ -606,7 +606,7 @@ program
       const { PdfGenerationError } = await import('@utils/pdfGenerator');
       const { JsonWriteError } = await import('@services/enhancedResumeGenerator');
       const { MarkdownWriteError } = await import('@services/mdGenerator');
-      const { AIProviderError, RateLimitError, NetworkError, TimeoutError } = await import('@services/ai/provider.types');
+      const { AIProviderError, RateLimitError, NetworkError, TimeoutError } = await import('@services/ai/errors');
 
       if (error instanceof FileNotFoundError) {
         logger.error(`\n❌ ${error.message}`);

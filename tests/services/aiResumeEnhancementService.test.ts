@@ -11,12 +11,11 @@ import {
 import type { Resume } from '../../src/types/resume.types';
 import type {
   ReviewResponse,
-  AIResponse,
+  ModifyResponse,
   ReviewResult,
   ResumeAIClient,
-} from '../../src/services/ai/ai.types';
+} from '../../src/services/ai/types';
 import type { ParsedJobDescription } from '../../src/types/job.types';
-import type { EnhancementOptions } from '../../src/types/enhancement.types';
 
 // Mock dependencies
 jest.mock('../../src/services/atsValidator', () => ({
@@ -25,24 +24,14 @@ jest.mock('../../src/services/atsValidator', () => ({
 
 import { validateAtsCompliance } from '../../src/services/atsValidator';
 
-function createTestWorkflow(aiClient: ResumeAIClient) {
+function createTestWorkflow(aiClient: ResumeAIClient, parsedJob: ParsedJobDescription) {
   return {
-    enhanceResume: (
-      resume: Resume,
-      jobDescription: string,
-      options?: EnhancementOptions
-    ) => enhanceResume({ resume, jobDescription, options, aiClient }),
-    reviewResume: (
-      resume: Resume,
-      jobDescription: string,
-      options?: EnhancementOptions
-    ) => reviewResume({ resume, jobDescription, options, aiClient }),
-    modifyResume: (
-      resume: Resume,
-      reviewResult: ReviewResult,
-      parsedJob: ParsedJobDescription,
-      options?: EnhancementOptions
-    ) => modifyResume({ resume, reviewResult, parsedJob, options, aiClient }),
+    enhanceResume: (resume: Resume, jobDescription: string) =>
+      enhanceResume({ resume, jobDescription, aiClient }),
+    reviewResume: (resume: Resume, _jobDescription: string) =>
+      reviewResume({ resume, parsedJob, aiClient }),
+    modifyResume: (resume: Resume, reviewResult: ReviewResult, job: ParsedJobDescription) =>
+      modifyResume({ resume, reviewResult, parsedJob: job, aiClient }),
   };
 }
 
@@ -106,11 +95,9 @@ describe('AIResumeEnhancementService', () => {
 
   const sampleReviewResponse: ReviewResponse = {
     reviewResult: sampleReviewResult,
-    tokensUsed: 500,
-    cost: 0.001,
   };
 
-  const sampleAIResponse: AIResponse = {
+  const sampleAIResponse: ModifyResponse = {
     enhancedResume: {
       ...sampleResume,
       experience: [
@@ -135,8 +122,6 @@ describe('AIResumeEnhancementService', () => {
       },
     ],
     reasoning: 'Enhanced bullet points to include job-relevant keywords',
-    tokensUsed: 1000,
-    cost: 0.002,
   };
 
   let mockAIProvider: jest.Mocked<ResumeAIClient>;
@@ -176,7 +161,7 @@ describe('AIResumeEnhancementService', () => {
       mockAIProvider.reviewResume.mockResolvedValue(sampleReviewResponse);
       mockAIProvider.modifyResume.mockResolvedValue(sampleAIResponse);
 
-      const service = createTestWorkflow(mockAIProvider);
+      const service = createTestWorkflow(mockAIProvider, sampleParsedJob);
       const result = await service.enhanceResume(sampleResume, sampleJobDescription);
 
       expect(result).toBeDefined();
@@ -191,29 +176,10 @@ describe('AIResumeEnhancementService', () => {
     it('should throw error when AI client fails', async () => {
       mockAIProvider.reviewResume.mockRejectedValue(new Error('API Error'));
 
-      const service = createTestWorkflow(mockAIProvider);
+      const service = createTestWorkflow(mockAIProvider, sampleParsedJob);
       await expect(
         service.enhanceResume(sampleResume, sampleJobDescription)
       ).rejects.toThrow('API Error');
-    });
-
-    it('should pass options to enhancement process', async () => {
-      mockAIProvider.reviewResume.mockResolvedValue(sampleReviewResponse);
-      mockAIProvider.modifyResume.mockResolvedValue(sampleAIResponse);
-
-      const options: EnhancementOptions = {
-        focusAreas: ['bulletPoints'],
-        tone: 'professional',
-      };
-
-      const service = createTestWorkflow(mockAIProvider);
-      await service.enhanceResume(sampleResume, sampleJobDescription, options);
-
-      expect(mockAIProvider.reviewResume).toHaveBeenCalledWith(
-        expect.objectContaining({
-          options: expect.any(Object),
-        })
-      );
     });
   });
 
@@ -223,7 +189,7 @@ describe('AIResumeEnhancementService', () => {
 
       const result = await reviewResume({
         resume: sampleResume,
-        jobDescription: sampleJobDescription,
+        parsedJob: sampleParsedJob,
         aiClient: mockAIProvider,
       });
 
@@ -234,7 +200,7 @@ describe('AIResumeEnhancementService', () => {
     it('should review resume and return ReviewResult', async () => {
       mockAIProvider.reviewResume.mockResolvedValue(sampleReviewResponse);
 
-      const service = createTestWorkflow(mockAIProvider);
+      const service = createTestWorkflow(mockAIProvider, sampleParsedJob);
       const result = await service.reviewResume(sampleResume, sampleJobDescription);
 
       expect(result).toBeDefined();
@@ -248,25 +214,27 @@ describe('AIResumeEnhancementService', () => {
     it('should throw error when review fails', async () => {
       mockAIProvider.reviewResume.mockRejectedValue(new Error('Review failed'));
 
-      const service = createTestWorkflow(mockAIProvider);
+      const service = createTestWorkflow(mockAIProvider, sampleParsedJob);
       await expect(
         service.reviewResume(sampleResume, sampleJobDescription)
       ).rejects.toThrow('Review failed');
     });
 
-    it('should parse job description before review', async () => {
+    it('should parse the job description before review', async () => {
       mockAIProvider.reviewResume.mockResolvedValue(sampleReviewResponse);
+      mockAIProvider.modifyResume.mockResolvedValue(sampleAIResponse);
 
-      const service = createTestWorkflow(mockAIProvider);
-      await service.reviewResume(sampleResume, sampleJobDescription);
+      const service = createTestWorkflow(mockAIProvider, sampleParsedJob);
+      await service.enhanceResume(sampleResume, sampleJobDescription);
 
       expect(mockAIProvider.parseJobDescription).toHaveBeenCalledWith(sampleJobDescription);
+      expect(mockAIProvider.reviewResume).toHaveBeenCalledWith({ resume: sampleResume, jobInfo: sampleParsedJob });
     });
 
     it('should throw error when review response is invalid', async () => {
       mockAIProvider.reviewResume.mockResolvedValue({} as ReviewResponse);
 
-      const service = createTestWorkflow(mockAIProvider);
+      const service = createTestWorkflow(mockAIProvider, sampleParsedJob);
       await expect(
         service.reviewResume(sampleResume, sampleJobDescription)
       ).rejects.toThrow('Invalid review response structure');
@@ -312,7 +280,7 @@ describe('AIResumeEnhancementService', () => {
     it('should modify resume based on review result', async () => {
       mockAIProvider.modifyResume.mockResolvedValue(sampleAIResponse);
 
-      const service = createTestWorkflow(mockAIProvider);
+      const service = createTestWorkflow(mockAIProvider, sampleParsedJob);
       const result = await service.modifyResume(
         sampleResume,
         sampleReviewResult,
@@ -327,7 +295,7 @@ describe('AIResumeEnhancementService', () => {
     });
 
     describe('truthfulness guard', () => {
-      const fabricated = (): AIResponse => ({
+      const fabricated = (): ModifyResponse => ({
         ...sampleAIResponse,
         enhancedResume: {
           ...sampleResume,
@@ -376,7 +344,7 @@ describe('AIResumeEnhancementService', () => {
     it('should throw error when modification fails', async () => {
       mockAIProvider.modifyResume.mockRejectedValue(new Error('Modification failed'));
 
-      const service = createTestWorkflow(mockAIProvider);
+      const service = createTestWorkflow(mockAIProvider, sampleParsedJob);
       await expect(
         service.modifyResume(sampleResume, sampleReviewResult, sampleParsedJob)
       ).rejects.toThrow('Modification failed');
@@ -385,9 +353,9 @@ describe('AIResumeEnhancementService', () => {
     it('should throw error when modification response is invalid', async () => {
       mockAIProvider.modifyResume.mockResolvedValue({
         enhancedResume: sampleAIResponse.enhancedResume,
-      } as AIResponse);
+      } as ModifyResponse);
 
-      const service = createTestWorkflow(mockAIProvider);
+      const service = createTestWorkflow(mockAIProvider, sampleParsedJob);
       await expect(
         service.modifyResume(sampleResume, sampleReviewResult, sampleParsedJob)
       ).rejects.toThrow('Invalid modification response structure');
@@ -396,7 +364,7 @@ describe('AIResumeEnhancementService', () => {
     it('should track changes between original and enhanced resume', async () => {
       mockAIProvider.modifyResume.mockResolvedValue(sampleAIResponse);
 
-      const service = createTestWorkflow(mockAIProvider);
+      const service = createTestWorkflow(mockAIProvider, sampleParsedJob);
       const result = await service.modifyResume(
         sampleResume,
         sampleReviewResult,
@@ -412,7 +380,7 @@ describe('AIResumeEnhancementService', () => {
         .mockReturnValueOnce({ score: 70 }) // Before
         .mockReturnValueOnce({ score: 80 }); // After
 
-      const service = createTestWorkflow(mockAIProvider);
+      const service = createTestWorkflow(mockAIProvider, sampleParsedJob);
       const result = await service.modifyResume(
         sampleResume,
         sampleReviewResult,
@@ -428,7 +396,7 @@ describe('AIResumeEnhancementService', () => {
     it('should generate keyword suggestions', async () => {
       mockAIProvider.modifyResume.mockResolvedValue(sampleAIResponse);
 
-      const service = createTestWorkflow(mockAIProvider);
+      const service = createTestWorkflow(mockAIProvider, sampleParsedJob);
       const result = await service.modifyResume(
         sampleResume,
         sampleReviewResult,
@@ -447,7 +415,7 @@ describe('AIResumeEnhancementService', () => {
         requiredSkills: ['JavaScript', 'React', 'Vue.js'], // Vue.js not in resume
       };
 
-      const service = createTestWorkflow(mockAIProvider);
+      const service = createTestWorkflow(mockAIProvider, sampleParsedJob);
       const result = await service.modifyResume(
         sampleResume,
         sampleReviewResult,
@@ -461,7 +429,7 @@ describe('AIResumeEnhancementService', () => {
     it('should generate recommendations', async () => {
       mockAIProvider.modifyResume.mockResolvedValue(sampleAIResponse);
 
-      const service = createTestWorkflow(mockAIProvider);
+      const service = createTestWorkflow(mockAIProvider, sampleParsedJob);
       const result = await service.modifyResume(
         sampleResume,
         sampleReviewResult,
@@ -492,14 +460,14 @@ describe('AIResumeEnhancementService', () => {
         ],
       };
 
-      const aiResponse: AIResponse = {
+      const aiResponse: ModifyResponse = {
         ...sampleAIResponse,
         enhancedResume,
       };
 
       mockAIProvider.modifyResume.mockResolvedValue(aiResponse);
 
-      const service = createTestWorkflow(mockAIProvider);
+      const service = createTestWorkflow(mockAIProvider, sampleParsedJob);
       const result = await service.modifyResume(
         sampleResume,
         sampleReviewResult,
@@ -526,14 +494,14 @@ describe('AIResumeEnhancementService', () => {
         },
       };
 
-      const aiResponse: AIResponse = {
+      const aiResponse: ModifyResponse = {
         ...sampleAIResponse,
         enhancedResume,
       };
 
       mockAIProvider.modifyResume.mockResolvedValue(aiResponse);
 
-      const service = createTestWorkflow(mockAIProvider);
+      const service = createTestWorkflow(mockAIProvider, sampleParsedJob);
       const result = await service.modifyResume(
         sampleResume,
         sampleReviewResult,
@@ -560,7 +528,7 @@ describe('AIResumeEnhancementService', () => {
         summary: 'Experienced software engineer with React and TypeScript expertise',
       };
 
-      const aiResponse: AIResponse = {
+      const aiResponse: ModifyResponse = {
         ...sampleAIResponse,
         enhancedResume,
         improvements: [
@@ -574,7 +542,7 @@ describe('AIResumeEnhancementService', () => {
 
       mockAIProvider.modifyResume.mockResolvedValue(aiResponse);
 
-      const service = createTestWorkflow(mockAIProvider);
+      const service = createTestWorkflow(mockAIProvider, sampleParsedJob);
       const result = await service.modifyResume(
         sampleResume,
         sampleReviewResult,
@@ -588,40 +556,22 @@ describe('AIResumeEnhancementService', () => {
   });
 
   describe('Error Handling', () => {
-    it('should handle invalid review response structure', async () => {
-      const invalidResponse: ReviewResponse = {
-        reviewResult: {
-          strengths: 'not an array' as unknown as string[],
-          weaknesses: [],
-          opportunities: [],
-          prioritizedActions: [],
-        },
-      };
-
-      mockAIProvider.reviewResume.mockResolvedValue(invalidResponse);
-
-      const service = createTestWorkflow(mockAIProvider);
-      await expect(
-        service.reviewResume(sampleResume, sampleJobDescription)
-      ).rejects.toThrow('Invalid review result structure');
-    });
-
     it('should handle invalid modification response structure', async () => {
-      const invalidResponse: AIResponse = {
+      const invalidResponse: ModifyResponse = {
         enhancedResume: null as unknown as Resume,
         improvements: [],
       };
 
       mockAIProvider.modifyResume.mockResolvedValue(invalidResponse);
 
-      const service = createTestWorkflow(mockAIProvider);
+      const service = createTestWorkflow(mockAIProvider, sampleParsedJob);
       await expect(
         service.modifyResume(sampleResume, sampleReviewResult, sampleParsedJob)
       ).rejects.toThrow('Invalid enhanced resume structure');
     });
 
     it('should handle missing resume fields in enhanced resume', async () => {
-      const invalidResponse: AIResponse = {
+      const invalidResponse: ModifyResponse = {
         enhancedResume: {
           personalInfo: sampleResume.personalInfo,
           // Missing experience
@@ -631,7 +581,7 @@ describe('AIResumeEnhancementService', () => {
 
       mockAIProvider.modifyResume.mockResolvedValue(invalidResponse);
 
-      const service = createTestWorkflow(mockAIProvider);
+      const service = createTestWorkflow(mockAIProvider, sampleParsedJob);
       await expect(
         service.modifyResume(sampleResume, sampleReviewResult, sampleParsedJob)
       ).rejects.toThrow('Invalid enhanced resume structure');
@@ -650,7 +600,7 @@ describe('AIResumeEnhancementService', () => {
         enhancedResume: resumeWithoutSkills,
       });
 
-      const service = createTestWorkflow(mockAIProvider);
+      const service = createTestWorkflow(mockAIProvider, sampleParsedJob);
       const result = await service.modifyResume(
         resumeWithoutSkills,
         sampleReviewResult,

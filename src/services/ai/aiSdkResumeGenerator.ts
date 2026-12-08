@@ -9,15 +9,15 @@ import {
   NoObjectGeneratedError,
   RetryError,
 } from 'ai';
-import type { LanguageModel, LanguageModelUsage } from 'ai';
+import type { LanguageModel } from 'ai';
 import { z } from 'zod';
 import type {
-  AIRequest,
-  AIResponse,
+  ModifyRequest,
+  ModifyResponse,
   ResumeAIClient,
   ReviewRequest,
   ReviewResponse,
-} from './ai.types';
+} from './types';
 import {
   buildReviewPromptMessages,
   buildModifyPromptMessages,
@@ -33,7 +33,7 @@ import {
   NetworkError,
   RateLimitError,
   TimeoutError,
-} from './provider.types';
+} from './errors';
 
 const DEFAULT_PROVIDER_NAME = 'ai';
 
@@ -50,8 +50,6 @@ export interface AISdkResumeGeneratorConfig {
   timeout?: number;
   generateText?: GenerateText;
 }
-
-export type AISdkResumeClient = ResumeAIClient;
 
 const prioritizedActionSchema = z.object({
   type: z.enum(['enhance', 'reorder', 'add', 'remove', 'rewrite']),
@@ -98,7 +96,7 @@ const modifyResponseSchema = z.object({
   reasoning: z.string().optional(),
 });
 
-export function createAISdkResumeClient(config: AISdkResumeGeneratorConfig): AISdkResumeClient {
+export function createAISdkResumeClient(config: AISdkResumeGeneratorConfig): ResumeAIClient {
   const generateText = config.generateText || aiGenerateText;
   const providerName = config.provider ?? DEFAULT_PROVIDER_NAME;
 
@@ -155,19 +153,10 @@ export function createAISdkResumeClient(config: AISdkResumeGeneratorConfig): AIS
 
     return {
       reviewResult: result.output.reviewResult,
-      tokensUsed: getTotalTokens(result.totalUsage),
-      cost: 0,
     };
   }
 
-  async function modifyResume(request: AIRequest): Promise<AIResponse> {
-    if (!request.reviewResult) {
-      throw new InvalidResponseError(
-        'Review result is required for modifyResume',
-        providerName
-      );
-    }
-
+  async function modifyResume(request: ModifyRequest): Promise<ModifyResponse> {
     const promptMessages = buildModifyPromptMessages({
       resume: request.resume,
       jobInfo: request.jobInfo,
@@ -209,8 +198,6 @@ export function createAISdkResumeClient(config: AISdkResumeGeneratorConfig): AIS
       enhancedResume: patch.resume,
       improvements: patch.notes,
       reasoning: result.output.reasoning,
-      tokensUsed: getTotalTokens(result.totalUsage),
-      cost: 0,
     };
   }
 
@@ -219,22 +206,6 @@ export function createAISdkResumeClient(config: AISdkResumeGeneratorConfig): AIS
     reviewResume,
     modifyResume,
   };
-}
-
-function getTotalTokens(usage?: LanguageModelUsage): number | undefined {
-  if (!usage) {
-    return undefined;
-  }
-
-  return usage.totalTokens ?? sumTokens(usage.inputTokens, usage.outputTokens);
-}
-
-function sumTokens(input?: number, output?: number): number | undefined {
-  if (input === undefined && output === undefined) {
-    return undefined;
-  }
-
-  return (input || 0) + (output || 0);
 }
 
 /**

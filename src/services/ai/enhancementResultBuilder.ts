@@ -12,14 +12,14 @@ import type {
 } from '@resume-types/enhancement.types';
 import type { Resume } from '@resume-types/resume.types';
 import type { ParsedJobDescription } from '@resume-types/job.types';
-import type { AIResponse } from './ai.types';
+import type { ModifyResponse } from './types';
 import { validateAtsCompliance } from '@services/atsValidator';
 import { computeKeywordCoverage, isTermCovered } from '@services/ai/keywordCoverage';
 import { logger } from '@utils/logger';
 
 export function buildEnhancementResult(
   originalResume: Resume,
-  response: AIResponse,
+  response: ModifyResponse,
   parsedJob: ParsedJobDescription
 ): EnhancementResult {
   const enhancedResume = filterEnhancedResumeSections(
