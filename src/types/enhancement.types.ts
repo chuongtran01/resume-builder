@@ -101,6 +101,8 @@ export interface EnhancementResult {
   keywordCoverage: KeywordCoverage;
   /** General recommendations */
   recommendations: string[];
+  /** Edits the model proposed that were dropped (unsupported claims, out of scope, invalid) */
+  rejectedEdits: Array<{ path: string; reason: string }>;
 }
 
 /**

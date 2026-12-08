@@ -136,13 +136,6 @@ ${json(request.jobInfo)}
 }
 
 export function buildModifyPromptMessages(request: ModifyRequest): PromptMessages {
-  const feedback = request.validationFeedback?.length
-    ? `
-### PREVIOUS ATTEMPT REJECTED
-Your previous output added content that is not supported by the original resume. Fix every item below by removing or rewording the unsupported content:
-${request.validationFeedback.map(item => `- ${item}`).join('\n')}`
-    : '';
-
   return {
     system: MODIFY_SYSTEM,
     prompt: `## CONTEXT
@@ -158,7 +151,6 @@ ${json(request.jobInfo)}
 
 ### REVIEW FINDINGS:
 ${json(request.reviewResult)}
-${feedback}
 `,
   };
 }

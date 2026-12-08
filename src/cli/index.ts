@@ -354,6 +354,9 @@ program
       }
       logger.info(`   📊 ATS formatting score: ${result.atsScore.before} → ${result.atsScore.after}`);
       logger.info(`   📝 Changes: ${result.improvements.length} improvements made`);
+      if (result.rejectedEdits.length > 0) {
+        logger.warn(`   ⚠️  Skipped ${result.rejectedEdits.length} AI edit(s) the resume doesn't support (see the report)`);
+      }
 
       const baseName = `${path.basename(inputPath, path.extname(inputPath))}-enhanced`;
       const writeOptions = { outputDir: options.output, baseName };

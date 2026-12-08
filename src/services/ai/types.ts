@@ -40,8 +40,6 @@ export interface ModifyRequest {
   resume: Resume;
   jobInfo: ParsedJobDescription;
   reviewResult: ReviewResult;
-  /** Truthfulness violations from a rejected previous attempt (retry only) */
-  validationFeedback?: string[];
 }
 
 export interface ModifyResponse {
@@ -49,7 +47,14 @@ export interface ModifyResponse {
   enhancedResume: Resume;
   /** Reasons for the applied edits (before/after text comes from the diff) */
   improvements: ImprovementNote[];
+  /** Edits the model proposed that were dropped, with the reason */
+  rejectedEdits: RejectedEdit[];
   reasoning?: string;
+}
+
+export interface RejectedEdit {
+  path: string;
+  reason: string;
 }
 
 /**

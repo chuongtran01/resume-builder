@@ -56,19 +56,6 @@ describe('prompts', () => {
       expect(messages.prompt).toContain('Test User');
       expect(messages.prompt).toContain('experience[0].bulletPoints[1]: "Led team"');
       expect(messages.prompt).toContain('Missing keywords');
-      expect(messages.prompt).not.toContain('PREVIOUS ATTEMPT REJECTED');
-    });
-
-    it('adds rejected-attempt feedback on retry', () => {
-      const messages = buildModifyPromptMessages({
-        resume,
-        jobInfo,
-        reviewResult,
-        validationFeedback: ['Unrelated technology "Kafka" was added'],
-      });
-
-      expect(messages.prompt).toContain('PREVIOUS ATTEMPT REJECTED');
-      expect(messages.prompt).toContain('- Unrelated technology "Kafka" was added');
     });
   });
 

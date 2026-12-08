@@ -8,23 +8,9 @@
 import type { EnhancementResult } from '@resume-types/enhancement.types';
 import type { Resume } from '@resume-types/resume.types';
 import type { ParsedJobDescription } from '@resume-types/job.types';
-import type { ModifyResponse, ReviewResult, ResumeAIClient } from '@services/ai/types';
-import {
-  buildEnhancementResult,
-  filterEnhancedResumeSections,
-} from '@services/ai/enhancementResultBuilder';
-import { validateTruthfulness } from '@services/ai/truthfulnessValidator';
+import type { ReviewResult, ResumeAIClient } from '@services/ai/types';
+import { buildEnhancementResult } from '@services/ai/enhancementResultBuilder';
 import { logger } from '@utils/logger';
-
-/** Total modify attempts (first try + retries) before giving up on a truthful result */
-const MAX_MODIFY_ATTEMPTS = 2;
-
-export class TruthfulnessError extends Error {
-  constructor(public readonly violations: string[]) {
-    super(`AI enhancement added content not supported by the original resume:\n- ${violations.join('\n- ')}`);
-    this.name = 'TruthfulnessError';
-  }
-}
 
 export interface EnhanceResumeInput {
   resume: Resume;
@@ -92,45 +78,21 @@ export async function modifyResume(input: ModifyResumeInput): Promise<Enhancemen
 
   logger.debug('Starting modification phase...');
 
-  let validationFeedback: string[] | undefined;
-
-  for (let attempt = 1; attempt <= MAX_MODIFY_ATTEMPTS; attempt++) {
-    let aiResponse: ModifyResponse;
-    try {
-      aiResponse = await aiClient.modifyResume({
-        resume,
-        jobInfo: parsedJob,
-        reviewResult,
-        validationFeedback,
-      });
-    } catch (error) {
-      logger.error(`Modification phase failed: ${error instanceof Error ? error.message : String(error)}`);
-      throw error;
-    }
-
-    if (!aiResponse || !Array.isArray(aiResponse.improvements)) {
-      throw new Error('Invalid modification response structure');
-    }
-    if (!aiResponse.enhancedResume?.personalInfo || !aiResponse.enhancedResume.experience) {
-      throw new Error('Invalid enhanced resume structure');
-    }
-
-    const candidate = filterEnhancedResumeSections(resume, aiResponse.enhancedResume);
-    const truthfulness = validateTruthfulness(resume, candidate);
-
-    if (!truthfulness.isTruthful) {
-      logger.warn(`Truthfulness check failed (attempt ${attempt}/${MAX_MODIFY_ATTEMPTS}): ${truthfulness.errors.length} violation(s)`);
-      if (attempt === MAX_MODIFY_ATTEMPTS) {
-        throw new TruthfulnessError(truthfulness.errors);
-      }
-      validationFeedback = truthfulness.errors;
-      continue;
-    }
-
-    logger.debug('Modification phase complete. Enhanced resume generated');
-    return buildEnhancementResult(resume, aiResponse, parsedJob);
+  let aiResponse;
+  try {
+    aiResponse = await aiClient.modifyResume({ resume, jobInfo: parsedJob, reviewResult });
+  } catch (error) {
+    logger.error(`Modification phase failed: ${error instanceof Error ? error.message : String(error)}`);
+    throw error;
   }
 
-  // Unreachable: the loop either returns or throws on the last attempt.
-  throw new Error('Modification phase ended without a result');
+  if (!aiResponse || !Array.isArray(aiResponse.improvements)) {
+    throw new Error('Invalid modification response structure');
+  }
+  if (!aiResponse.enhancedResume?.personalInfo || !aiResponse.enhancedResume.experience) {
+    throw new Error('Invalid enhanced resume structure');
+  }
+
+  logger.debug('Modification phase complete. Enhanced resume generated');
+  return buildEnhancementResult(resume, aiResponse, parsedJob);
 }

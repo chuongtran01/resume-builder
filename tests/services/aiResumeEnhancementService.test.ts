@@ -6,7 +6,6 @@ import {
   enhanceResume,
   modifyResume,
   reviewResume,
-  TruthfulnessError,
 } from '../../src/services/aiResumeEnhancementService';
 import type { Resume } from '../../src/types/resume.types';
 import type {
@@ -109,11 +108,12 @@ describe('AIResumeEnhancementService', () => {
           location: sampleResume.experience[0]!.location,
           bulletPoints: [
             'Built scalable React and TypeScript web applications',
-            'Led team of 4 engineers using Node.js',
+            'Led team of 4 engineers delivering web applications',
           ],
         },
       ],
     },
+    rejectedEdits: [],
     improvements: [
       {
         type: 'bulletPoint',
@@ -294,51 +294,22 @@ describe('AIResumeEnhancementService', () => {
       expect(mockAIProvider.modifyResume).toHaveBeenCalled();
     });
 
-    describe('truthfulness guard', () => {
-      const fabricated = (): ModifyResponse => ({
+    it('calls the model once and reports edits the client rejected', async () => {
+      mockAIProvider.modifyResume.mockResolvedValue({
         ...sampleAIResponse,
-        enhancedResume: {
-          ...sampleResume,
-          experience: [
-            {
-              ...sampleResume.experience[0]!,
-              bulletPoints: ['Built Java services with microservices and Kafka', 'Led team of 4 engineers'],
-            },
-          ],
-        },
+        rejectedEdits: [{ path: 'experience[0].bulletPoints[0]', reason: '"Kafka" is not mentioned in the original resume' }],
       });
 
-      it('retries with violations as feedback and accepts a truthful second attempt', async () => {
-        mockAIProvider.modifyResume
-          .mockResolvedValueOnce(fabricated())
-          .mockResolvedValueOnce(sampleAIResponse);
-
-        const result = await modifyResume({
-          resume: sampleResume,
-          reviewResult: sampleReviewResult,
-          parsedJob: sampleParsedJob,
-          aiClient: mockAIProvider,
-        });
-
-        expect(result.enhancedResume).toBeDefined();
-        expect(mockAIProvider.modifyResume).toHaveBeenCalledTimes(2);
-        const retryRequest = mockAIProvider.modifyResume.mock.calls[1]![0];
-        expect(retryRequest.validationFeedback?.join(' ')).toMatch(/microservice/i);
+      const result = await modifyResume({
+        resume: sampleResume,
+        reviewResult: sampleReviewResult,
+        parsedJob: sampleParsedJob,
+        aiClient: mockAIProvider,
       });
 
-      it('throws TruthfulnessError when the retry is still fabricated', async () => {
-        mockAIProvider.modifyResume.mockResolvedValue(fabricated());
-
-        await expect(
-          modifyResume({
-            resume: sampleResume,
-            reviewResult: sampleReviewResult,
-            parsedJob: sampleParsedJob,
-            aiClient: mockAIProvider,
-          })
-        ).rejects.toBeInstanceOf(TruthfulnessError);
-        expect(mockAIProvider.modifyResume).toHaveBeenCalledTimes(2);
-      });
+      expect(mockAIProvider.modifyResume).toHaveBeenCalledTimes(1);
+      expect(result.rejectedEdits).toHaveLength(1);
+      expect(result.recommendations.join(' ')).toMatch(/Skipped edit to experience\[0\]\.bulletPoints\[0\].*Kafka/);
     });
 
     it('should throw error when modification fails', async () => {
@@ -531,6 +502,7 @@ describe('AIResumeEnhancementService', () => {
       const aiResponse: ModifyResponse = {
         ...sampleAIResponse,
         enhancedResume,
+        rejectedEdits: [],
         improvements: [
           {
             type: 'summary',
@@ -559,6 +531,7 @@ describe('AIResumeEnhancementService', () => {
     it('should handle invalid modification response structure', async () => {
       const invalidResponse: ModifyResponse = {
         enhancedResume: null as unknown as Resume,
+        rejectedEdits: [],
         improvements: [],
       };
 
@@ -576,6 +549,7 @@ describe('AIResumeEnhancementService', () => {
           personalInfo: sampleResume.personalInfo,
           // Missing experience
         } as Resume,
+        rejectedEdits: [],
         improvements: [],
       };
 

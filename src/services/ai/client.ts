@@ -172,11 +172,10 @@ export function createAIClient(config: AIClientConfig): ResumeAIClient {
       throw toProviderError(error, config.timeout, providerName);
     });
 
-    const patch = applyResumePatch(
-      request.resume,
-      result.output.changes,
-      allowedSectionsFromReview(request.reviewResult.prioritizedActions)
-    );
+    const patch = applyResumePatch(request.resume, result.output.changes, {
+      allowedSections: allowedSectionsFromReview(request.reviewResult.prioritizedActions),
+      job: request.jobInfo,
+    });
 
     if (patch.rejected.length > 0) {
       logger.warn(
@@ -189,6 +188,7 @@ export function createAIClient(config: AIClientConfig): ResumeAIClient {
     return {
       enhancedResume: patch.resume,
       improvements: patch.notes,
+      rejectedEdits: patch.rejected.map(r => ({ path: r.change.path, reason: r.reason })),
       reasoning: result.output.reasoning,
     };
   }

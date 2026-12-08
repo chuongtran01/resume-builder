@@ -16,22 +16,19 @@ flowchart TD
     C -->|yes| E["2. Review<br/>LLM finds strengths, gaps and the sections worth editing"]
     D --> E
     E --> F["3. Modify<br/>LLM returns edits: replace / add / reorder"]
-    F --> G{"Apply edits to a copy of the resume<br/>valid path, factual field, inside review scope?"}
-    G -->|no| H[Reject the edit]
-    G -->|yes| I{"4. Truthfulness check<br/>new tools, metrics or claims?"}
-    H --> I
-    I -->|fails, first attempt| J[Retry modify with the violations as feedback]
-    J --> F
-    I -->|fails again| K[Abort with the list of violations]
-    I -->|passes| L["5. Report<br/>diff-based changes, keyword coverage, ATS formatting score"]
-    L --> M[Enhanced JSON + PDF + Markdown report]
+    F --> G{"4. Check each edit against a copy of the resume<br/>valid path, inside review scope,<br/>no new tools, keywords, numbers or years?"}
+    G -->|no| H[Drop that edit and list it in the report]
+    G -->|yes| I[Apply the edit]
+    H --> J
+    I --> J["5. Report<br/>diff-based changes, keyword coverage, ATS formatting score"]
+    J --> K[Enhanced JSON + PDF + Markdown report]
 ```
 
 What the code guarantees, regardless of what the model returns:
 
 - Roles, companies, dates and contact details cannot change. Only the summary, experience bullets and skill lists are editable, and only in sections the review asked for.
 - Every skill extracted from the posting must literally appear in it.
-- New tools, architectures, metrics and inflated years-of-experience claims are rejected and retried once; a second failure aborts without writing anything.
+- Edited text may not contain a job keyword, tool name or number that the original resume doesn't already contain, and years-of-experience claims can't be inflated. Each edit is judged on its own: an unsupported one is dropped and listed in the report, and the rest still apply.
 - Before/after text in the report comes from the real diff, never from the model. The model supplies only the reason for each change.
 
 The **required skills mentioned** figure only counts whole-term matches in the resume text. It tells you what the resume says, not how strongly. Skills listed under "newly mentioned" came from the AI's rewording, so confirm you really have them.
@@ -48,10 +45,9 @@ make enhance INPUT=examples/mock-resume.json JOB=examples/mock-job-description.t
 
 Provider errors (missing API key, unsupported provider, rate limit, timeout) are explained by the CLI itself. Set `AI_PROVIDER`, `AI_API_KEY` and optionally `AI_MODEL` in `.env`; run with `--verbose` for details.
 
-**"AI enhancement added content not supported by the original resume"**
-- The model kept adding tools, metrics or claims your resume doesn't state, even after one retry, so nothing was written.
-- The listed violations show what it tried to add. Re-run, or set `AI_MODEL` to a stronger model.
-- Skills the job asks for that your resume lacks are reported as missing, never added.
+**"Skipped N AI edit(s)"**
+- The model proposed edits that mention a keyword, tool, number or years claim your resume doesn't contain, so they were dropped. The report lists each with the reason.
+- If the skill is real, add it to your resume and re-run. Skills the job asks for that your resume lacks are reported as missing, never added.
 
 **Results look off**
 - Check the Markdown report to see every change, and confirm the model with `AI_MODEL`.

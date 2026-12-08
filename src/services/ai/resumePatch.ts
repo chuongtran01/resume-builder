@@ -10,6 +10,14 @@
 import type { ImprovementNote } from '@resume-types/enhancement.types';
 import type { Resume } from '@resume-types/resume.types';
 import type { PrioritizedAction } from '@services/ai/types';
+import {
+  createClaimContext,
+  inflatedYearsClaim,
+  isInOriginal,
+  unsupportedClaims,
+  type ClaimContext,
+  type JobTerms,
+} from '@services/ai/claimCheck';
 
 export type ResumeChangeOp = 'replace' | 'add' | 'reorder';
 
@@ -94,11 +102,23 @@ function cleanText(value: string | undefined): string | undefined {
   return text ? text : undefined;
 }
 
+export interface PatchOptions {
+  /** Sections the review asked the model to work on; undefined means no restriction */
+  allowedSections?: string[];
+  /** Job terms used to spot keywords the model copied in without support */
+  job: JobTerms;
+}
+
+/**
+ * Apply edits to a copy of the original. Each edit is judged on its own, so a
+ * bad edit is rejected without affecting the others.
+ */
 export function applyResumePatch(
   original: Resume,
   changes: ResumeChange[],
-  allowedSections?: string[]
+  { allowedSections, job }: PatchOptions
 ): PatchResult {
+  const ctx: ClaimContext = createClaimContext(original, job);
   const resume = JSON.parse(JSON.stringify(original)) as Resume;
   const applied: ResumeChange[] = [];
   const rejected: RejectedChange[] = [];
@@ -110,6 +130,14 @@ export function applyResumePatch(
   const accept = (change: ResumeChange, type: ImprovementNote['type'], section: string): void => {
     applied.push(change);
     notes.push({ type, section, reason: change.reason });
+  };
+
+  /** Why the text is not supported by the original resume, or undefined if it is */
+  const unsupportedReason = (text: string, isSummary = false): string | undefined => {
+    const problems = unsupportedClaims(text, ctx);
+    const years = isSummary ? inflatedYearsClaim(text, ctx) : undefined;
+    if (years) problems.push(years);
+    return problems.length > 0 ? `not supported by the original resume: ${problems.join('; ')}` : undefined;
   };
 
   for (const change of changes) {
@@ -128,6 +156,8 @@ export function applyResumePatch(
         reject(change, 'resume has no summary to replace');
       } else if (value === resume.summary) {
         reject(change, 'no change');
+      } else if (unsupportedReason(value, true)) {
+        reject(change, unsupportedReason(value, true)!);
       } else {
         resume.summary = value;
         accept(change, 'summary', 'summary');
@@ -146,6 +176,8 @@ export function applyResumePatch(
         reject(change, 'bullet does not exist');
       } else if (exp.bulletPoints[index] === value) {
         reject(change, 'no change');
+      } else if (unsupportedReason(value)) {
+        reject(change, unsupportedReason(value)!);
       } else {
         exp.bulletPoints[index] = value;
         accept(change, 'bulletPoint', path);
@@ -161,6 +193,8 @@ export function applyResumePatch(
         reject(change, 'a bullet list supports add with non-empty text');
       } else if (!exp) {
         reject(change, 'experience entry does not exist');
+      } else if (unsupportedReason(value)) {
+        reject(change, unsupportedReason(value)!);
       } else {
         exp.bulletPoints.push(value);
         accept(change, 'bulletPoint', `${path}[${exp.bulletPoints.length - 1}]`);
@@ -180,6 +214,8 @@ export function applyResumePatch(
           reject(change, 'add needs non-empty text');
         } else if (category.items.some(item => item.toLowerCase() === value.toLowerCase())) {
           reject(change, 'skill already listed');
+        } else if (!isInOriginal(value, ctx)) {
+          reject(change, `skill "${value}" is not mentioned anywhere in the original resume`);
         } else {
           category.items.push(value);
           accept(change, 'skill', 'skills');

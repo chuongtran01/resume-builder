@@ -77,6 +77,7 @@ describe('enhancementResultBuilder', () => {
           },
         ],
       },
+      rejectedEdits: [],
       improvements: [],
     };
 
@@ -92,6 +93,7 @@ describe('enhancementResultBuilder', () => {
         personalInfo: originalResume.personalInfo,
         experience: originalResume.experience,
       },
+      rejectedEdits: [],
       improvements: [],
     };
 
@@ -114,6 +116,7 @@ describe('enhancementResultBuilder', () => {
           },
         ],
       },
+      rejectedEdits: [],
       improvements: [],
       reasoning: 'Improved keyword alignment.',
     };
@@ -137,6 +140,7 @@ describe('enhancementResultBuilder', () => {
   it('takes before/after text from the real diff and only the reason from the AI', () => {
     const response: ModifyResponse = {
       enhancedResume: { ...originalResume, summary: 'React-focused software engineer' },
+      rejectedEdits: [],
       improvements: [
         { type: 'summary', section: 'summary', reason: 'Use the AI-provided reason' },
       ],
@@ -158,6 +162,7 @@ describe('enhancementResultBuilder', () => {
   it('drops AI improvements for changes that were not made and defaults missing reasons', () => {
     const response: ModifyResponse = {
       enhancedResume: { ...originalResume, summary: 'React-focused software engineer' },
+      rejectedEdits: [],
       improvements: [
         { type: 'bulletPoint', section: 'experience[0].bulletPoints[0]', reason: 'Never actually changed' },
       ],

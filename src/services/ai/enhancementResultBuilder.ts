@@ -57,7 +57,11 @@ export function buildEnhancementResult(
     missingSkills,
     atsScore,
     keywordCoverage,
-    recommendations,
+    recommendations: [
+      ...recommendations,
+      ...response.rejectedEdits.map(edit => `Skipped edit to ${edit.path}: ${edit.reason}`),
+    ],
+    rejectedEdits: response.rejectedEdits,
   };
 }
 
