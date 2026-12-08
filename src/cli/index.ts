@@ -308,22 +308,14 @@ program
       const outputDir = await requireWritableDir(options.output, true);
       const format = requireFormat(options.format);
 
-      logger.info('🚀 Starting resume enhancement...\n');
-
-      logger.info('📄 Step 1: Loading resume...');
       const { parseResume } = await import('@utils/resumeParser');
       const resume = await parseResume({ resumePath: input, validate: true });
-      logger.success('   ✅ Resume loaded successfully');
-
-      logger.info('\n📋 Step 2: Loading job description...');
       const jobDescription = await fs.readFile(jobPath, 'utf8');
       if (!jobDescription.trim()) {
         logger.error('❌ Error: Job description file is empty');
         process.exit(1);
       }
-      logger.success('   ✅ Job description loaded successfully');
 
-      logger.info('\n🤖 Step 3: Initializing AI client...');
       const { loadAIConfig } = await import('@services/ai/config');
       const aiConfig = loadAIConfig();
       if (!aiConfig) {
@@ -340,67 +332,51 @@ program
         timeout: AI_TIMEOUT_MS,
         maxRetries: AI_MAX_RETRIES,
       });
-      logger.success('   ✅ AI client initialized');
-      logger.info(`   🔌 Provider: ${aiConfig.provider}`);
-      logger.info(`   📊 Model: ${aiConfig.model}`);
 
-      logger.info('\n🤖 Step 4: Enhancing resume with AI...');
+      logger.info(`🤖 Enhancing resume with ${aiConfig.provider} (${aiConfig.model})...`);
       const { enhanceResume } = await import('@services/aiResumeEnhancementService');
       const result = await enhanceResume({ resume, jobDescription, aiClient });
-      logger.success('   ✅ Resume enhanced successfully');
-      const { required } = result.keywordCoverage;
-      if (required.total > 0) {
-        logger.info(`   🎯 Required skills mentioned: ${required.before}/${required.total} → ${required.after}/${required.total}`);
-      }
-      logger.info(`   📊 ATS formatting score: ${result.atsScore.before} → ${result.atsScore.after}`);
-      logger.info(`   📝 Changes: ${result.improvements.length} improvements made`);
-      if (result.rejectedEdits.length > 0) {
-        logger.warn(`   ⚠️  Skipped ${result.rejectedEdits.length} AI edit(s) the resume doesn't support (see the report)`);
-      }
 
       const baseName = `${path.basename(inputPath, path.extname(inputPath))}-enhanced`;
       const writeOptions = { outputDir: options.output, baseName };
 
-      logger.info('\n📦 Step 5: Generating enhanced resume JSON...');
+      logger.info('📦 Writing output files...');
       const { generateAndWriteEnhancedResume, generateEnhancedResumeOutput } = await import('@services/enhancedResumeGenerator');
       const jsonPath = await generateAndWriteEnhancedResume(result, writeOptions);
-      logger.success(`   ✅ Enhanced JSON written: ${jsonPath}`);
 
-      logger.info(`\n📄 Step 6: Generating ${format.toUpperCase()}...`);
       const { generateResumeFromObject } = await import('@services/resumeGenerator');
-      const pdfResult = await generateResumeFromObject(
+      const rendered = await generateResumeFromObject(
         result.enhancedResume,
         path.join(outputDir, `${baseName}.${format}`),
         { format, validate: false }
       );
-      logger.success(`   ✅ ${format.toUpperCase()} generated: ${pdfResult.outputPath}`);
 
-      logger.info('\n📝 Step 7: Generating Markdown report...');
       const { generateAndWriteMarkdownReport } = await import('@services/mdGenerator');
       const mdPath = path.join(outputDir, `${baseName}.md`);
       await generateAndWriteMarkdownReport(generateEnhancedResumeOutput(result, writeOptions), mdPath);
-      logger.success(`   ✅ Markdown report written: ${mdPath}`);
 
-      logger.success('\n✅ Resume enhancement completed successfully!\n');
-      logger.info('📁 Generated files:');
-      logger.info(`   📄 Enhanced JSON: ${jsonPath}`);
-      logger.info(`   📄 ${format.toUpperCase()}: ${pdfResult.outputPath}`);
-      logger.info(`   📄 Markdown Report: ${mdPath}`);
-      logger.info('\n📊 Enhancement Summary:');
+      const { required } = result.keywordCoverage;
+      logger.success('\n✅ Resume enhanced');
+      logger.info(`   ${format.toUpperCase()}:    ${rendered.outputPath}`);
+      logger.info(`   JSON:   ${jsonPath}`);
+      logger.info(`   Report: ${mdPath}`);
+
+      logger.info('\n📊 Summary');
       if (required.total > 0) {
-        logger.info(`   Required Skills Mentioned: ${required.before}/${required.total} → ${required.after}/${required.total}`);
-        if (required.newlyCovered.length > 0) {
-          logger.warn(`   Newly mentioned (confirm you have these): ${required.newlyCovered.join(', ')}`);
-        }
+        logger.info(`   Required skills mentioned: ${required.before}/${required.total} → ${required.after}/${required.total}`);
       }
-      logger.info(`   Total Changes: ${result.improvements.length}`);
-      logger.info(`   Suggestions: ${result.recommendations.length}`);
+      logger.info(`   ATS formatting score: ${result.atsScore.before} → ${result.atsScore.after}`);
+      logger.info(`   Changes: ${result.improvements.length}`);
+      if (required.newlyCovered.length > 0) {
+        logger.warn(`   Newly mentioned (confirm you have these): ${required.newlyCovered.join(', ')}`);
+      }
+      if (result.rejectedEdits.length > 0) {
+        logger.warn(`   Skipped ${result.rejectedEdits.length} edit(s) the resume doesn't support (see the report)`);
+      }
       if (result.missingSkills.length > 0) {
         const shown = result.missingSkills.slice(0, 5).join(', ');
-        logger.warn(`\n   Missing Skills: ${shown}${result.missingSkills.length > 5 ? '...' : ''}`);
+        logger.warn(`   Missing skills: ${shown}${result.missingSkills.length > 5 ? '...' : ''}`);
       }
-      logger.info(`\n🤖 AI Client: ${aiConfig.provider}`);
-      logger.info(`   Model: ${aiConfig.model}`);
     })
   );
 

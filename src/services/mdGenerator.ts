@@ -214,7 +214,6 @@ export async function writeMarkdownReport(content: string, filePath: string): Pr
     logger.debug(`Writing Markdown report to: ${absolutePath}`);
     await fs.writeFile(absolutePath, content, 'utf8');
 
-    logger.info(`Markdown report written successfully to: ${absolutePath}`);
   } catch (error) {
     if (error instanceof MarkdownWriteError) {
       throw error;

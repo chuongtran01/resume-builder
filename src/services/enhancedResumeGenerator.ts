@@ -201,7 +201,6 @@ export async function writeEnhancedResumeJson(
     logger.debug(`Writing enhanced resume JSON to: ${absolutePath}`);
     await fs.writeFile(absolutePath, jsonData, 'utf8');
 
-    logger.info(`Enhanced resume JSON written successfully to: ${absolutePath}`);
   } catch (error) {
     if (error instanceof OutputDirectoryError) {
       throw error;

@@ -191,7 +191,6 @@ export async function generateResumeFromFile(
     validate: runValidation = false,
   } = options;
 
-  logger.info(`Generating ${outputFormat.toUpperCase()} resume from: ${resumePath}`);
 
   // Parse resume
   logger.debug('Parsing resume...');
@@ -261,7 +260,6 @@ export async function generateResumeFromFile(
     }
   }
 
-  logger.info(`Resume generated successfully: ${finalOutputPath} (${(fileSize / 1024).toFixed(2)}KB)`);
 
   return {
     outputPath: finalOutputPath,
@@ -290,7 +288,6 @@ export async function generateResumeFromObject(
     validate: runValidation = false,
   } = options;
 
-  logger.info(`Generating ${outputFormat.toUpperCase()} resume from Resume object`);
 
   // Get template
   logger.debug(`Selecting template: ${atsTemplate.name}`);
@@ -353,7 +350,6 @@ export async function generateResumeFromObject(
     }
   }
 
-  logger.info(`Resume generated successfully: ${finalOutputPath} (${(fileSize / 1024).toFixed(2)}KB)`);
 
   return {
     outputPath: finalOutputPath,

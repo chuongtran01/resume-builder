@@ -34,18 +34,13 @@ export interface ModifyResumeInput extends ReviewResumeInput {
 export async function enhanceResume(input: EnhanceResumeInput): Promise<EnhancementResult> {
   const { resume, jobDescription, aiClient } = input;
 
-  logger.debug('Starting AI resume enhancement...');
-
   const parsedJob = await aiClient.parseJobDescription(jobDescription);
   logger.debug(`Parsed job description: ${parsedJob.keywords.length} keywords found`);
 
   const reviewResult = await reviewResume({ resume, parsedJob, aiClient });
   logger.debug(`Review complete. Found ${reviewResult.prioritizedActions.length} prioritized actions`);
 
-  const enhancementResult = await modifyResume({ resume, reviewResult, parsedJob, aiClient });
-  logger.debug(`Modification complete. Made ${enhancementResult.improvements.length} improvements`);
-
-  return enhancementResult;
+  return modifyResume({ resume, reviewResult, parsedJob, aiClient });
 }
 
 /**
@@ -54,20 +49,11 @@ export async function enhanceResume(input: EnhanceResumeInput): Promise<Enhancem
 export async function reviewResume(input: ReviewResumeInput): Promise<ReviewResult> {
   const { resume, parsedJob, aiClient } = input;
 
-  logger.debug('Starting review phase...');
-
-  try {
-    const response = await aiClient.reviewResume({ resume, jobInfo: parsedJob });
-    if (!response?.reviewResult) {
-      throw new Error('Invalid review response structure');
-    }
-
-    logger.debug('Review phase complete');
-    return response.reviewResult;
-  } catch (error) {
-    logger.error(`Review phase failed: ${error instanceof Error ? error.message : String(error)}`);
-    throw error;
+  const response = await aiClient.reviewResume({ resume, jobInfo: parsedJob });
+  if (!response?.reviewResult) {
+    throw new Error('Invalid review response structure');
   }
+  return response.reviewResult;
 }
 
 /**
@@ -76,15 +62,7 @@ export async function reviewResume(input: ReviewResumeInput): Promise<ReviewResu
 export async function modifyResume(input: ModifyResumeInput): Promise<EnhancementResult> {
   const { resume, reviewResult, parsedJob, aiClient } = input;
 
-  logger.debug('Starting modification phase...');
-
-  let aiResponse;
-  try {
-    aiResponse = await aiClient.modifyResume({ resume, jobInfo: parsedJob, reviewResult });
-  } catch (error) {
-    logger.error(`Modification phase failed: ${error instanceof Error ? error.message : String(error)}`);
-    throw error;
-  }
+  const aiResponse = await aiClient.modifyResume({ resume, jobInfo: parsedJob, reviewResult });
 
   if (!aiResponse || !Array.isArray(aiResponse.improvements)) {
     throw new Error('Invalid modification response structure');
@@ -93,6 +71,5 @@ export async function modifyResume(input: ModifyResumeInput): Promise<Enhancemen
     throw new Error('Invalid enhanced resume structure');
   }
 
-  logger.debug('Modification phase complete. Enhanced resume generated');
   return buildEnhancementResult(resume, aiResponse, parsedJob);
 }
