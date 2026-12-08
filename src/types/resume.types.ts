@@ -13,37 +13,34 @@ export interface PersonalInfo {
 export interface Experience {
   company: string;
   role: string;
-  /** Start date in YYYY-MM format */
+  /** YYYY-MM */
   startDate: string;
-  /** End date in YYYY-MM format or "Present" */
+  /** YYYY-MM or "Present" */
   endDate: string;
   location: string;
   bulletPoints: string[];
-  /** Hidden from the rendered resume */
   disabled?: boolean;
 }
 
 export interface Education {
   institution: string;
-  /** Degree type (e.g., "Bachelor of Science") */
+  /** e.g., "Bachelor of Science" */
   degree: string;
   field: string;
   minor?: string;
-  /** Start date in YYYY or YYYY-MM format */
+  /** YYYY or YYYY-MM */
   startDate?: string;
-  /** End date in YYYY or YYYY-MM format, or "Present" */
+  /** YYYY or YYYY-MM, or "Present" */
   endDate?: string;
   gpa?: string;
   honors?: string[];
-  /** Hidden from the rendered resume */
   disabled?: boolean;
 }
 
 export interface SkillCategory {
-  /** Category name (e.g., "Programming Languages") */
+  /** e.g., "Programming Languages" */
   name: string;
   items: string[];
-  /** Hidden from the rendered resume */
   disabled?: boolean;
 }
 
@@ -54,12 +51,11 @@ export interface Skills {
 export interface Certification {
   name: string;
   issuer: string;
-  /** Date obtained in YYYY-MM format */
+  /** YYYY-MM */
   date: string;
-  /** Expiration date in YYYY-MM format */
+  /** YYYY-MM */
   expirationDate?: string;
   credentialId?: string;
-  /** Hidden from the rendered resume */
   disabled?: boolean;
 }
 
@@ -69,40 +65,36 @@ export interface Project {
   technologies?: string[];
   url?: string;
   github?: string;
-  /** Date completed in YYYY-MM format */
+  /** YYYY-MM */
   date?: string;
-  /** Hidden from the rendered resume */
   disabled?: boolean;
 }
 
 export interface Language {
   name: string;
-  /** Proficiency level (optional, e.g., "Native", "Fluent", "Conversational") */
+  /** e.g., "Native", "Fluent", "Conversational" */
   proficiency?: string;
-  /** Hidden from the rendered resume */
   disabled?: boolean;
 }
 
 export interface Award {
   name: string;
   issuer: string;
-  /** Date received in YYYY-MM format */
+  /** YYYY-MM */
   date: string;
   description?: string;
-  /** Hidden from the rendered resume */
   disabled?: boolean;
 }
 
 export interface Course {
   /** e.g., "CS 101" */
   courseNumber: string;
-  /** Course title (e.g., "Introduction to Computer Science") */
+  /** e.g., "Introduction to Computer Science" */
   title: string;
-  /** Semester taken (optional, e.g., "Fall 2023", "Spring 2024") */
+  /** e.g., "Fall 2023" */
   semester?: string;
-  /** Grade received (optional, e.g., "A", "A-", "B+") */
+  /** e.g., "A-", "B+" */
   grade?: string;
-  /** Hidden from the rendered resume */
   disabled?: boolean;
 }
 

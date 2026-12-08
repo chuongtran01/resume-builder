@@ -22,7 +22,6 @@ export interface ImprovementNote {
 export interface KeywordSuggestion {
   keyword: string;
   category: string;
-  /** Resume sections where the keyword could go */
   suggestedPlacement: string[];
   importance: 'high' | 'medium' | 'low';
 }
@@ -34,21 +33,17 @@ export interface AtsScore {
   improvement: number;
 }
 
-/** Coverage of one group of job skills by the resume */
 export interface CoverageStat {
-  /** Number of skills the job lists in this group */
   total: number;
-  /** Skills found in the original resume */
+  /** Job skills found in the original resume */
   before: number;
-  /** Skills found in the enhanced resume */
+  /** Job skills found in the enhanced resume */
   after: number;
   /** Skills that appear only in the enhanced resume (verify these are genuinely supported) */
   newlyCovered: string[];
-  /** Skills the enhanced resume still does not mention (real gaps) */
   missing: string[];
 }
 
-/** How well the resume covers the job's stated skills */
 export interface KeywordCoverage {
   required: CoverageStat;
   preferred: CoverageStat;
@@ -59,7 +54,6 @@ export interface EnhancementResult {
   enhancedResume: Resume;
   improvements: Improvement[];
   keywordSuggestions: KeywordSuggestion[];
-  /** Required skills the enhanced resume still does not mention */
   missingSkills: string[];
   /** ATS formatting/structure score (does not measure job match) */
   atsScore: AtsScore;
@@ -70,7 +64,6 @@ export interface EnhancementResult {
   rejectedEdits: Array<{ path: string; reason: string }>;
 }
 
-/** One before/after change shown in the report */
 export interface ChangeDetail {
   old: string;
   new: string;
@@ -78,7 +71,6 @@ export interface ChangeDetail {
   type?: 'bulletPoint' | 'skill' | 'summary' | 'keyword';
 }
 
-/** The enhanced resume plus what the Markdown report needs */
 export interface EnhancedResumeOutput {
   updatedResume: Resume;
   suggestions: string[];

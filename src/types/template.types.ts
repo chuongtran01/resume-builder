@@ -1,5 +1,3 @@
-/** Type definitions for the template system */
-
 import type { Resume } from '@resume-types/resume.types';
 
 export interface ValidationResult {
@@ -9,14 +7,10 @@ export interface ValidationResult {
 }
 
 export interface TemplateOptions {
-  /** Typography multiplier for scaling (default: 1.0 = 11pt base) */
+  /** Scales font sizes and line heights; 1.0 = 11pt body */
   multiplier?: number;
 }
 
-/**
- * Resume template interface
- * All templates must implement this interface
- */
 export interface ResumeTemplate {
   name: string;
   description: string;
