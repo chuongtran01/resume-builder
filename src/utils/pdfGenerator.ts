@@ -76,93 +76,39 @@ export async function closeBrowser(): Promise<void> {
   }
 }
 
-interface PageCountResult {
-  pageCount: number;
-  contentHeight: number;
-  usableHeight: number;
-  pageHeightPx: number;
-  marginTopPx: number;
-  marginBottomPx: number;
-}
-
-/** Letter format page dimensions (8.5in × 11in = 816 × 1056px at 96 DPI) */
-const LETTER_PAGE_DIMENSIONS = {
-  width: 816,
-  height: 1056,
-} as const;
-
 /**
- * Setup viewport for PDF page size
- * Uses Letter format dimensions (8.5in × 11in = 816 × 1056px at 96 DPI)
+ * The area a page's content occupies in the PDF: Letter (8.5in x 11in) minus the
+ * 0.5in margins in DEFAULT_PDF_OPTIONS, at 96 DPI. Keep in sync with those margins.
  */
-export async function setupViewportForPdf(page: Page): Promise<{ width: number; height: number }> {
-  const pageWidth = LETTER_PAGE_DIMENSIONS.width;
-  const pageHeight = LETTER_PAGE_DIMENSIONS.height;
+const CONTENT_AREA = { width: 720, height: 960 } as const;
 
-  await page.setViewport({
-    width: pageWidth,
-    height: pageHeight,
-    deviceScaleFactor: 1,
-  });
-
-  return { width: pageWidth, height: pageHeight };
+export interface PageCounter {
+  /** How many PDF pages the HTML would take */
+  count(html: string): Promise<number>;
+  close(): Promise<void>;
 }
 
 /**
- * Calculate page count for PDF generation
- * Loads HTML content and executes calculation in browser context
- * Uses Letter format dimensions (8.5in × 11in = 816 × 1056px at 96 DPI)
+ * Counts pages by laying the HTML out the way the PDF will: print media at the
+ * content-area width, then dividing the content height by the page height.
  */
-export async function calculatePageCount(
-  html: string,
-  page: Page
-): Promise<PageCountResult> {
-  await page.setContent(html, { waitUntil: 'domcontentloaded' }); // Faster than 'networkidle0'
+export async function createPageCounter(): Promise<PageCounter> {
+  const browser = await getBrowser();
+  const page = await browser.newPage();
+  await page.setViewport({ ...CONTENT_AREA, deviceScaleFactor: 1 });
+  await page.emulateMediaType('print');
 
-  const pageHeight = 1056; // Letter height at 96 DPI
-  const safetyBuffer = 50; // Extra buffer to account for rendering differences
-  const usableHeight = pageHeight - safetyBuffer;
-
-  return await page.evaluate((usableHeightPx) => {
-    // Minimal browser shapes: the project doesn't include the DOM lib.
-    interface BrowserElement {
-      scrollHeight: number;
-      offsetHeight: number;
-    }
-    interface BrowserDocument {
-      querySelector(selector: string): BrowserElement | null;
-      body: BrowserElement;
-    }
-    const doc = (globalThis as unknown as { document?: BrowserDocument }).document;
-    if (!doc) {
-      return {
-        pageCount: 1,
-        contentHeight: 0,
-        usableHeight: usableHeightPx,
-        pageHeightPx: usableHeightPx,
-        marginTopPx: 0,
-        marginBottomPx: 0,
-      };
-    }
-
-    const resumeElement = doc.querySelector('.resume') || doc.body;
-    const contentHeight = Math.max(
-      resumeElement.scrollHeight,
-      resumeElement.offsetHeight,
-      doc.body.scrollHeight,
-      doc.body.offsetHeight
-    );
-
-    const calculatedPages = Math.ceil(contentHeight / usableHeightPx);
-    return {
-      pageCount: calculatedPages,
-      contentHeight,
-      usableHeight: usableHeightPx,
-      pageHeightPx: usableHeightPx,
-      marginTopPx: 0,
-      marginBottomPx: 0,
-    };
-  }, usableHeight);
+  return {
+    async count(html: string): Promise<number> {
+      await page.setContent(html, { waitUntil: 'domcontentloaded' });
+      // Evaluated as a string because the project doesn't include the DOM lib
+      const height = (await page.evaluate('document.documentElement.scrollHeight')) as number;
+      return Math.max(1, Math.ceil(height / CONTENT_AREA.height));
+    },
+    close: async (): Promise<void> => {
+      await page.close();
+    },
+  };
 }
 
 export async function generatePdfFromHtml(

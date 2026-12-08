@@ -205,6 +205,9 @@ program
       logger.info(`   Format: ${result.format.toUpperCase()}`);
       logger.info(`   Template: ${result.template}`);
       logger.info(`   Size: ${(result.fileSize / 1024).toFixed(2)} KB`);
+      if (result.pageCount !== undefined) {
+        logger.info(`   Pages: ${result.pageCount} (body font ${result.fontSizePt}pt)`);
+      }
 
       if (result.atsValidation) {
         printAtsValidation(result.atsValidation, logger.warn.bind(logger));
@@ -360,6 +363,10 @@ program
       logger.info(`   ${format.toUpperCase()}:    ${rendered.outputPath}`);
       logger.info(`   JSON:   ${jsonPath}`);
       logger.info(`   Report: ${mdPath}`);
+      if (rendered.pageCount !== undefined) {
+        logger.info(`   Layout: ${rendered.pageCount} page(s), body font ${rendered.fontSizePt}pt`);
+      }
+      rendered.warnings.forEach(warning => logger.warn(`   ⚠️  ${warning}`));
 
       logger.info('\n📊 Summary');
       if (required.total > 0) {

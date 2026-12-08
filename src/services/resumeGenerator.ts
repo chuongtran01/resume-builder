@@ -8,7 +8,7 @@ import type { ResumeTemplate } from '@resume-types/template.types';
 import { parseResume } from '@utils/resumeParser';
 import { atsTemplate } from '@templates/ats';
 import { generateHtmlFile, generateHtmlString } from '@utils/htmlGenerator';
-import { generatePdfFromHtml, calculatePageCount, getBrowser } from '@utils/pdfGenerator';
+import { generatePdfFromHtml, createPageCounter, type PageCounter } from '@utils/pdfGenerator';
 import { validateAtsCompliance, type AtsValidationResult } from '@services/atsValidator';
 import { logger } from '@utils/logger';
 import * as fs from 'fs-extra';
@@ -29,272 +29,131 @@ export interface GeneratorResult {
   fileSize: number;
   /** Present only when validation was requested */
   atsValidation?: AtsValidationResult;
+  /** PDF only: pages in the output, and the body font size autofit settled on */
+  pageCount?: number;
+  fontSizePt?: number;
   warnings: string[];
 }
 
+const BASE_FONT_PT = 11;
+const MIN_FONT_PT = 9;
+const FONT_STEP_PT = 0.25;
+/** Body font sizes to try, largest first (11pt down to 9pt) */
+const FONT_SIZES_PT = Array.from(
+  { length: Math.round((BASE_FONT_PT - MIN_FONT_PT) / FONT_STEP_PT) + 1 },
+  (_, i) => BASE_FONT_PT - i * FONT_STEP_PT
+);
+
+interface Layout {
+  html: string;
+  fontSizePt: number;
+  /** Undefined when autofit failed and the default size was used unmeasured */
+  pageCount?: number;
+}
+
 /**
- * Binary-searches a typography multiplier (font sizes and line heights, 9pt to
- * 11pt) for the largest size that fits on one page. Returns the rendered HTML.
+ * Finds the largest body font size (11pt down to 9pt) at which the resume fits on
+ * one page, scaling font sizes and line heights together. A larger size never
+ * fits when a smaller one doesn't, so a binary search over the sizes is enough.
+ * If even 9pt doesn't fit, returns the 9pt layout and its real page count.
  */
-async function autofitResumeToPage(
-  resume: Resume,
-  template: ResumeTemplate
-): Promise<string> {
-  const MIN_MULTIPLIER = 0.818; // 9pt / 11pt
-  const MAX_MULTIPLIER = 1.0;
-  const MULTIPLIER_STEP = 0.023; // ~0.25pt
-  const EPSILON = 0.001; // bound increment, prevents an infinite loop
-  const MAX_ITERATIONS = 20;
+async function autofitResumeToPage(resume: Resume, template: ResumeTemplate): Promise<Layout> {
+  const render = (fontSizePt: number): string =>
+    template.render(resume, { multiplier: fontSizePt / BASE_FONT_PT });
 
-  const browser = await getBrowser();
-  if (!browser) {
-    throw new Error('Browser instance not available');
-  }
-  const page = await browser.newPage();
-
+  let counter: PageCounter | undefined;
   try {
-    await page.setViewport({
-      width: 816, // Letter width at 96 DPI
-      height: 1056, // Letter height at 96 DPI
-      deviceScaleFactor: 1,
-    });
-
-    const html = template.render(resume, { multiplier: MAX_MULTIPLIER });
-
-    logger.debug('Checking initial page count...');
-    const initialCount = await calculatePageCount(html, page);
-    logger.debug(`Initial page count: ${initialCount.pageCount}`);
-
-    if (initialCount.pageCount <= 1) {
-      logger.debug('Resume already fits on one page at 11pt - skipping autofit');
-      return html;
-    }
-
-    const roundToStep = (mult: number): number => {
-      return Math.round(mult / MULTIPLIER_STEP) * MULTIPLIER_STEP;
+    const active = (counter = await createPageCounter());
+    const pages = new Map<number, number>();
+    const measure = async (index: number): Promise<number> => {
+      const count = await active.count(render(FONT_SIZES_PT[index]!));
+      pages.set(index, count);
+      logger.debug(`Autofit: ${FONT_SIZES_PT[index]}pt -> ${count} page(s)`);
+      return count;
     };
 
-    let low = MIN_MULTIPLIER;
-    let high = MAX_MULTIPLIER;
-    let bestMultiplier = MAX_MULTIPLIER;
-    let bestHtml = html;
-    let iterations = 0;
-
-    logger.debug(`Starting binary search autofit (range: ${MIN_MULTIPLIER} to ${MAX_MULTIPLIER})`);
-
-    while (high >= low && iterations < MAX_ITERATIONS) {
-      iterations++;
-      const mid = roundToStep((low + high) / 2);
-
-      if (mid < low || mid > high) {
-        break;
-      }
-
-      logger.debug(`Iteration ${iterations}: Trying multiplier ${mid.toFixed(3)} (≈${(11 * mid).toFixed(1)}pt)`);
-
-      const updatedHtml = template.render(resume, { multiplier: mid });
-
-      const result = await calculatePageCount(updatedHtml, page);
-
-      logger.debug(`  Page count: ${result.pageCount}`);
-
-      if (result.pageCount <= 1) {
-        bestMultiplier = mid;
-        bestHtml = updatedHtml;
-        low = mid + EPSILON; // look for a larger multiplier that still fits
-        logger.debug(`  ✓ Fits! Trying larger multiplier...`);
+    let low = 0;
+    let high = FONT_SIZES_PT.length - 1;
+    let fitting = -1;
+    while (low <= high) {
+      const mid = (low + high) >> 1;
+      if ((await measure(mid)) <= 1) {
+        fitting = mid;
+        high = mid - 1;
       } else {
-        high = Math.max(mid - EPSILON, low);
-        logger.debug(`  ✗ Doesn't fit, trying smaller multiplier...`);
+        low = mid + 1;
       }
     }
 
-    const bestResult = await calculatePageCount(bestHtml, page);
-    if (bestResult.pageCount > 1) {
-      logger.debug(`Binary search result still doesn't fit (${bestResult.pageCount} pages). Trying minimum multiplier ${MIN_MULTIPLIER.toFixed(3)} (≈${(11 * MIN_MULTIPLIER).toFixed(1)}pt)...`);
-      const minHtml = template.render(resume, { multiplier: MIN_MULTIPLIER });
-      const minResult = await calculatePageCount(minHtml, page);
-      logger.debug(`  Page count: ${minResult.pageCount}`);
-
-      bestMultiplier = MIN_MULTIPLIER;
-      bestHtml = minHtml;
-
-      if (minResult.pageCount <= 1) {
-        logger.debug(`  ✓ Fits at minimum multiplier!`);
-      } else {
-        logger.debug(`  ✗ Still doesn't fit at minimum multiplier`);
-      }
-    }
-
-    if (iterations >= MAX_ITERATIONS) {
-      logger.warn(`Binary search reached max iterations (${MAX_ITERATIONS}), using best result`);
-    }
-
-    if (bestMultiplier < MAX_MULTIPLIER) {
-      logger.info(`Autofit applied: multiplier ${bestMultiplier.toFixed(3)} (≈${(11 * bestMultiplier).toFixed(1)}pt)`);
-    } else if (bestMultiplier === MIN_MULTIPLIER && initialCount.pageCount > 1) {
-      logger.warn(`Content still doesn't fit at minimum multiplier (${MIN_MULTIPLIER}), using minimum size`);
-    }
-
-    return bestHtml;
+    const index = fitting >= 0 ? fitting : FONT_SIZES_PT.length - 1;
+    return {
+      html: render(FONT_SIZES_PT[index]!),
+      fontSizePt: FONT_SIZES_PT[index]!,
+      pageCount: pages.get(index),
+    };
   } catch (error) {
-    logger.error(`Autofit failed: ${error instanceof Error ? error.message : String(error)}`);
-    return template.render(resume, { multiplier: MAX_MULTIPLIER });
+    logger.warn(`Autofit failed, using the default size: ${error instanceof Error ? error.message : String(error)}`);
+    return { html: render(BASE_FONT_PT), fontSizePt: BASE_FONT_PT };
   } finally {
-    await page.close();
+    await counter?.close();
   }
 }
 
+/** Generate a resume file from a resume JSON file */
 export async function generateResumeFromFile(
   resumePath: string,
   outputPath: string,
   options: GeneratorOptions = {}
 ): Promise<GeneratorResult> {
-  const {
-    format: outputFormat = 'pdf',
-    validate: runValidation = false,
-  } = options;
-
-  logger.debug('Parsing resume...');
-  const resume = await parseResume({
-    resumePath,
-    validate: true,
-  });
-
-  logger.debug(`Selecting template: ${atsTemplate.name}`);
-  const template = atsTemplate;
-
-  let atsValidation: AtsValidationResult | undefined;
-  const warnings: string[] = [];
-
-  if (runValidation) {
-    logger.debug('Running ATS validation...');
-    atsValidation = validateAtsCompliance(resume);
-    warnings.push(...atsValidation.warnings);
-    if (atsValidation.errors.length > 0) {
-      logger.warn(`ATS validation found ${atsValidation.errors.length} errors`);
-      warnings.push(...atsValidation.errors);
-    }
-  }
-
-  let html: string;
-  if (outputFormat === 'pdf') {
-    logger.debug('Rendering template with autofit to fit on one page...');
-    html = await autofitResumeToPage(resume, template);
-  } else {
-    logger.debug('Rendering template...');
-    html = template.render(resume);
-  }
-
-  let finalOutputPath: string;
-  let fileSize: number;
-
-  if (outputFormat === 'html') {
-    logger.debug('Generating HTML file...');
-    finalOutputPath = await generateHtmlFile(html, {
-      outputPath,
-      validate: true,
-    });
-
-    const stats = await fs.stat(finalOutputPath);
-    fileSize = stats.size;
-  } else {
-    logger.debug('Generating PDF file...');
-    finalOutputPath = await generatePdfFromHtml(html, {
-      outputPath,
-    });
-
-    const stats = await fs.stat(finalOutputPath);
-    fileSize = stats.size;
-
-    const fileSizeMB = fileSize / (1024 * 1024);
-    if (fileSizeMB > 2) {
-      warnings.push(
-        `Generated PDF is ${fileSizeMB.toFixed(2)}MB (recommended: < 2MB for ATS systems)`
-      );
-    }
-  }
-
-  return {
-    outputPath: finalOutputPath,
-    format: outputFormat,
-    template: atsTemplate.name,
-    fileSize,
-    atsValidation,
-    warnings,
-  };
+  const resume = await parseResume({ resumePath, validate: true });
+  return generateResumeFromObject(resume, outputPath, options);
 }
 
+/** Generate a resume file from a parsed resume */
 export async function generateResumeFromObject(
   resume: Resume,
   outputPath: string,
   options: GeneratorOptions = {}
 ): Promise<GeneratorResult> {
-  const {
-    format: outputFormat = 'pdf',
-    validate: runValidation = false,
-  } = options;
-
-  logger.debug(`Selecting template: ${atsTemplate.name}`);
+  const { format = 'pdf', validate = false } = options;
   const template = atsTemplate;
 
   let atsValidation: AtsValidationResult | undefined;
   const warnings: string[] = [];
-
-  if (runValidation) {
-    logger.debug('Running ATS validation...');
+  if (validate) {
     atsValidation = validateAtsCompliance(resume);
-    warnings.push(...atsValidation.warnings);
-    if (atsValidation.errors.length > 0) {
-      logger.warn(`ATS validation found ${atsValidation.errors.length} errors`);
-      warnings.push(...atsValidation.errors);
-    }
-  }
-
-  let html: string;
-  if (outputFormat === 'pdf') {
-    logger.debug('Rendering template with autofit to fit on one page...');
-    html = await autofitResumeToPage(resume, template);
-  } else {
-    logger.debug('Rendering template...');
-    html = template.render(resume);
+    warnings.push(...atsValidation.warnings, ...atsValidation.errors);
   }
 
   let finalOutputPath: string;
-  let fileSize: number;
+  let layout: Layout | undefined;
 
-  if (outputFormat === 'html') {
-    logger.debug('Generating HTML file...');
-    finalOutputPath = await generateHtmlFile(html, {
-      outputPath,
-      validate: true,
-    });
-
-    const stats = await fs.stat(finalOutputPath);
-    fileSize = stats.size;
+  if (format === 'html') {
+    finalOutputPath = await generateHtmlFile(template.render(resume), { outputPath, validate: true });
   } else {
-    logger.debug('Generating PDF file...');
-    finalOutputPath = await generatePdfFromHtml(html, {
-      outputPath,
-    });
-
-    const stats = await fs.stat(finalOutputPath);
-    fileSize = stats.size;
-
-    const fileSizeMB = fileSize / (1024 * 1024);
-    if (fileSizeMB > 2) {
+    layout = await autofitResumeToPage(resume, template);
+    finalOutputPath = await generatePdfFromHtml(layout.html, { outputPath });
+    if (layout.pageCount !== undefined && layout.pageCount > 1) {
       warnings.push(
-        `Generated PDF is ${fileSizeMB.toFixed(2)}MB (recommended: < 2MB for ATS systems)`
+        `Resume is ${layout.pageCount} pages even at ${layout.fontSizePt}pt; shorten it to fit on one page`
       );
     }
   }
 
+  const fileSize = (await fs.stat(finalOutputPath)).size;
+  const fileSizeMB = fileSize / (1024 * 1024);
+  if (format === 'pdf' && fileSizeMB > 2) {
+    warnings.push(`Generated PDF is ${fileSizeMB.toFixed(2)}MB (recommended: < 2MB for ATS systems)`);
+  }
+
   return {
     outputPath: finalOutputPath,
-    format: outputFormat,
-    template: atsTemplate.name,
+    format,
+    template: template.name,
     fileSize,
     atsValidation,
+    pageCount: layout?.pageCount,
+    fontSizePt: layout?.fontSizePt,
     warnings,
   };
 }

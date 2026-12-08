@@ -11,6 +11,7 @@ import {
   generateResumeHtml,
 } from '@services/resumeGenerator';
 import type { Resume } from '@resume-types/resume.types';
+import { createPageCounter } from '@utils/pdfGenerator';
 
 
 // Mock dependencies
@@ -31,14 +32,8 @@ jest.mock('@utils/pdfGenerator', () => ({
     await fs.writeFile(options.outputPath, Buffer.from('mock pdf content'));
     return options.outputPath;
   }),
-  calculatePageCount: jest.fn().mockResolvedValue({ pageCount: 1 }),
-  getBrowser: jest.fn().mockResolvedValue({
-    newPage: jest.fn().mockResolvedValue({
-      setContent: jest.fn(),
-      evaluate: jest.fn().mockResolvedValue({ width: 800, height: 1000 }),
-      pdf: jest.fn().mockResolvedValue(Buffer.from('mock pdf')),
-      close: jest.fn(),
-    }),
+  createPageCounter: jest.fn().mockResolvedValue({
+    count: jest.fn().mockResolvedValue(1),
     close: jest.fn(),
   }),
 }));
@@ -197,6 +192,67 @@ describe('ResumeGenerator', () => {
       });
 
       expect(result.template).toBe('ats');
+    });
+  });
+
+  describe('autofit', () => {
+    const mockCounter = (count: (html: string) => number | Promise<number>) => {
+      const close = jest.fn();
+      (createPageCounter as jest.Mock).mockResolvedValueOnce({
+        count: jest.fn().mockImplementation(async (html: string) => count(html)),
+        close,
+      });
+      return close;
+    };
+    // The template writes the body font size into the CSS, e.g. "font-size: 10.3pt"
+    const fontPt = (html: string): number => Number(/body \{[^}]*?font-size: ([\d.]+)pt/s.exec(html)?.[1] ?? NaN);
+
+    it('keeps 11pt when the resume already fits', async () => {
+      const close = mockCounter(() => 1);
+      const result = await generateResumeFromObject(testResume, testOutputPath, { format: 'pdf' });
+
+      expect(result.fontSizePt).toBe(11);
+      expect(result.pageCount).toBe(1);
+      expect(result.warnings).toEqual([]);
+      expect(close).toHaveBeenCalled();
+    });
+
+    it('picks the largest size that fits', async () => {
+      // Fits only at 10pt or smaller
+      mockCounter(html => (fontPt(html) <= 10.05 ? 1 : 2));
+      const result = await generateResumeFromObject(testResume, testOutputPath, { format: 'pdf' });
+
+      expect(result.fontSizePt).toBe(10);
+      expect(result.pageCount).toBe(1);
+    });
+
+    it('uses 9pt and warns when nothing fits', async () => {
+      mockCounter(() => 2);
+      const result = await generateResumeFromObject(testResume, testOutputPath, { format: 'pdf' });
+
+      expect(result.fontSizePt).toBe(9);
+      expect(result.pageCount).toBe(2);
+      expect(result.warnings.join(' ')).toMatch(/2 pages even at 9pt/);
+    });
+
+    it('falls back to the default size when measuring fails', async () => {
+      const close = mockCounter(() => {
+        throw new Error('browser crashed');
+      });
+      const result = await generateResumeFromObject(testResume, testOutputPath, { format: 'pdf' });
+
+      expect(result.fontSizePt).toBe(11);
+      expect(result.pageCount).toBeUndefined();
+      expect(close).toHaveBeenCalled();
+    });
+
+    it('does not measure or report layout for HTML output', async () => {
+      const before = (createPageCounter as jest.Mock).mock.calls.length;
+      const result = await generateResumeFromObject(testResume, testOutputPath.replace('.pdf', '.html'), { format: 'html' });
+
+      expect((createPageCounter as jest.Mock).mock.calls.length).toBe(before);
+      expect(result.pageCount).toBeUndefined();
+      fs.removeSync(result.outputPath);
     });
   });
 
