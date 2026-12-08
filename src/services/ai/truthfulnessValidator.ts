@@ -118,9 +118,9 @@ const DEFAULT_OPTIONS: Required<TruthfulnessValidationOptions> = {
  */
 const INFERENCE_PATTERNS: Record<string, string[]> = {
   // Backend technologies
-  'java': ['backend development', 'server-side programming', 'enterprise applications', 'restful apis', 'microservices'],
-  'spring': ['backend development', 'enterprise applications', 'dependency injection', 'restful apis'],
-  'node.js': ['backend development', 'server-side programming', 'api development', 'javascript'],
+  'java': ['backend development', 'server-side programming', 'enterprise applications'],
+  'spring': ['backend development', 'enterprise applications'],
+  'node.js': ['backend development', 'server-side programming', 'javascript'],
   'python': ['data science', 'automation', 'scripting', 'backend development', 'machine learning'],
   'django': ['web development', 'backend development', 'python'],
   'flask': ['web development', 'backend development', 'python'],
@@ -151,6 +151,12 @@ const INFERENCE_PATTERNS: Record<string, string[]> = {
   'tensorflow': ['machine learning', 'deep learning', 'ai'],
   'pytorch': ['machine learning', 'deep learning', 'ai'],
 };
+
+/**
+ * Specific architecture/protocol terms. Never inferable: they are flagged
+ * whenever they are not already present in the original resume.
+ */
+const SPECIFIC_TERMS = ['restful api', 'rest api', 'microservice', 'graphql', 'grpc', 'kafka', 'serverless'];
 
 /**
  * Check if a skill/term can be reasonably inferred from existing skills
@@ -457,6 +463,13 @@ function extractTechnologies(text: string): string[] {
   // Common non-tech words to filter out
   const commonWords = new Set(['built', 'developed', 'created', 'designed', 'implemented', 'improved', 'managed', 'led', 'worked', 'used', 'utilized']);
 
+  // Specific terms that must never appear unless the original already had them
+  for (const term of SPECIFIC_TERMS) {
+    if (textLower.includes(term)) {
+      technologies.push(term);
+    }
+  }
+
   // Check against inference patterns (including inferred terms)
   for (const [tech, inferredTerms] of Object.entries(INFERENCE_PATTERNS)) {
     if (textLower.includes(tech.toLowerCase())) {
@@ -474,8 +487,14 @@ function extractTechnologies(text: string): string[] {
   // Also look for common tech terms (capitalized words that might be technologies)
   // But filter out common verbs and non-tech words
   const techPattern = /\b([A-Z][a-z]+(?:\.[a-z]+)?)\b/g;
-  const matches = text.match(techPattern);
-  if (matches) {
+  const matches: string[] = [];
+  for (const m of text.matchAll(techPattern)) {
+    // A capitalized first word of a sentence is just grammar, not a technology
+    const before = text.slice(0, m.index).trimEnd();
+    if (before === '' || /[.!?:;]$/.test(before)) continue;
+    matches.push(m[1]!);
+  }
+  if (matches.length > 0) {
     for (const match of matches) {
       const matchLower = match.toLowerCase();
       // Only include if it's not a common word and looks like a technology
@@ -536,6 +555,22 @@ function validateBulletPoints(
       result.warnings.push(
         `Experience[${i}]: Number of bullet points increased from ${orig.bulletPoints.length} to ${enh.bulletPoints.length}`
       );
+    }
+
+    // Newly added bullets: any metric must already appear in this experience's original bullets
+    const originalExpNumbers = new Set(orig.bulletPoints.join(' ').match(/\d+/g) ?? []);
+    for (let j = orig.bulletPoints.length; j < enh.bulletPoints.length; j++) {
+      const added = enh.bulletPoints[j];
+      if (!added) continue;
+      for (const num of added.match(/\d+/g) ?? []) {
+        if (!originalExpNumbers.has(num)) {
+          result.fabricatedMetrics.push(num);
+          result.valid = false;
+          result.errors.push(
+            `Experience[${i}].bulletPoints[${j}]: Added bullet contains metric "${num}" that is not in the original`
+          );
+        }
+      }
     }
 
     // Validate each bullet point (only compare those that exist in both)
@@ -671,12 +706,15 @@ function validateSummary(
   const originalYearsMatches = original.summary.match(yearsPattern);
   const enhancedYearsMatches = enhanced.summary.match(yearsPattern);
 
-  if (enhancedYearsMatches && !originalYearsMatches) {
-    // New years claim was added
+  if (enhancedYearsMatches) {
     const claimedYears = parseInt(enhancedYearsMatches[0].match(/\d+/)?.[0] || '0', 10);
-    if (claimedYears > enhancedYears) {
+    const originalClaim = originalYearsMatches
+      ? parseInt(originalYearsMatches[0].match(/\d+/)?.[0] || '0', 10)
+      : 0;
+    // Allowed: what the original claimed, or what the dates support
+    if (claimedYears > Math.max(originalClaim, enhancedYears)) {
       result.mismatchedClaims.push(
-        `Summary claims "${claimedYears} years of experience" but resume only shows ${enhancedYears} years`
+        `Summary claims "${claimedYears} years of experience" but resume only shows ${Math.max(originalClaim, enhancedYears)} years`
       );
       result.valid = false;
       result.errors.push(result.mismatchedClaims[result.mismatchedClaims.length - 1] || '');
@@ -694,6 +732,10 @@ function validateSummary(
       }
     }
   }
+
+  // Skills and the original summary also count as evidence
+  flattenSkills(original.skills).forEach(sk => originalTechs.add(sk.toLowerCase()));
+  extractTechnologies(original.summary).forEach(t => originalTechs.add(t.toLowerCase()));
 
   const enhancedTechs = extractTechnologies(enhanced.summary);
   for (const tech of enhancedTechs) {

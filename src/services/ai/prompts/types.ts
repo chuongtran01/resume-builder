@@ -18,6 +18,8 @@ export interface PromptContext {
   jobInfo: ParsedJobDescription;
   /** Review findings (for modify prompts) */
   reviewResult?: ReviewResult;
+  /** Truthfulness violations from a previous attempt (modify retry) */
+  validationFeedback?: string[];
   /** Additional options */
   options?: Record<string, unknown>;
 }

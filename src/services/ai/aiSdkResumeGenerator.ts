@@ -154,6 +154,7 @@ export function createAISdkResumeClient(config: AISdkResumeGeneratorConfig): AIS
       resume: request.resume,
       jobInfo: request.jobInfo,
       reviewResult: request.reviewResult,
+      validationFeedback: request.validationFeedback,
       options,
     });
 

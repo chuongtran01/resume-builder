@@ -29,7 +29,19 @@ import {
   parseModifyResponse,
   parseReviewResponse,
 } from '@services/ai/enhancementResponseParser';
+import { validateTruthfulness } from '@services/ai/truthfulnessValidator';
+import { filterEnhancedResumeSections } from '@services/ai/enhancementResultBuilder';
 import { logger } from '@utils/logger';
+
+/** Total modify attempts (first try + retries) before giving up on a truthful result */
+const MAX_MODIFY_ATTEMPTS = 2;
+
+export class TruthfulnessError extends Error {
+  constructor(public readonly violations: string[]) {
+    super(`AI enhancement added content not supported by the original resume:\n- ${violations.join('\n- ')}`);
+    this.name = 'TruthfulnessError';
+  }
+}
 
 export interface EnhanceResumeInput {
   resume: Resume;
@@ -119,23 +131,48 @@ export async function modifyResume(input: ModifyResumeInput): Promise<Enhancemen
 
   logger.debug('Starting modification phase...');
 
-  const modifyRequest = buildModifyRequest({
-    resume,
-    jobInfo: parsedJob,
-    reviewResult,
-    options,
-  });
+  let validationFeedback: string[] | undefined;
 
-  try {
-    const aiResponse: AIResponse = await aiClient.modifyResume(modifyRequest);
+  for (let attempt = 1; attempt <= MAX_MODIFY_ATTEMPTS; attempt++) {
+    const modifyRequest = buildModifyRequest({
+      resume,
+      jobInfo: parsedJob,
+      reviewResult,
+      validationFeedback,
+      options,
+    });
+
+    let aiResponse: AIResponse;
+    try {
+      aiResponse = await aiClient.modifyResume(modifyRequest);
+    } catch (error) {
+      logger.error(`Modification phase failed: ${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
+
+    if (!aiResponse?.enhancedResume?.personalInfo || !aiResponse.enhancedResume.experience) {
+      throw new Error('Invalid enhanced resume structure');
+    }
+
+    const candidate = filterEnhancedResumeSections(resume, aiResponse.enhancedResume);
+    const truthfulness = validateTruthfulness(resume, candidate);
+
+    if (!truthfulness.isTruthful) {
+      logger.warn(`Truthfulness check failed (attempt ${attempt}/${MAX_MODIFY_ATTEMPTS}): ${truthfulness.errors.length} violation(s)`);
+      if (attempt === MAX_MODIFY_ATTEMPTS) {
+        throw new TruthfulnessError(truthfulness.errors);
+      }
+      validationFeedback = truthfulness.errors;
+      continue;
+    }
+
     const enhancementResult = parseModifyResponse(resume, aiResponse, parsedJob);
-
     logger.debug('Modification phase complete. Enhanced resume generated');
     return enhancementResult;
-  } catch (error) {
-    logger.error(`Modification phase failed: ${error instanceof Error ? error.message : String(error)}`);
-    throw error;
   }
+
+  // Unreachable: the loop either returns or throws on the last attempt.
+  throw new Error('Modification phase ended without a result');
 }
 
 // ============================================================================

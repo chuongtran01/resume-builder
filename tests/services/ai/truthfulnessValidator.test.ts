@@ -268,7 +268,7 @@ describe('TruthfulnessValidator', () => {
             location: firstExp.location,
             bulletPoints: [
               'Developed web applications using React and TypeScript',
-              'Built backend services using Java and RESTful APIs',
+              'Built backend services using Java and server-side programming',
               'Improved performance by 30%',
             ],
           },
@@ -276,9 +276,32 @@ describe('TruthfulnessValidator', () => {
       };
 
       const result = validateTruthfulness(baseResume, enhanced, { allowInference: true });
-      // Java is in skills, so "RESTful APIs" can be inferred
+      // Java is in skills, so "server-side programming" can be inferred
       expect(result.details.bulletPoints.inferredTechnologies.length).toBeGreaterThan(0);
       expect(result.details.bulletPoints.unrelatedTechnologies).toHaveLength(0);
+    });
+
+    it('should reject RESTful APIs and microservices not in the original resume', () => {
+      const firstExp = baseResume.experience[0];
+      if (!firstExp) throw new Error('fixture');
+      const enhanced = {
+        ...baseResume,
+        experience: [{ ...firstExp, bulletPoints: ['Built Java services with RESTful APIs and microservices'] }],
+      };
+      const result = validateTruthfulness(baseResume, enhanced);
+      expect(result.isTruthful).toBe(false);
+    });
+
+    it('should detect metrics in newly added bullets', () => {
+      const firstExp = baseResume.experience[0];
+      if (!firstExp) throw new Error('fixture');
+      const enhanced = {
+        ...baseResume,
+        experience: [{ ...firstExp, bulletPoints: [...firstExp.bulletPoints, 'Reduced latency by 45%'] }],
+      };
+      const result = validateTruthfulness(baseResume, enhanced);
+      expect(result.details.bulletPoints.fabricatedMetrics).toContain('45');
+      expect(result.isTruthful).toBe(false);
     });
 
     it('should detect fabricated metrics', () => {
@@ -520,7 +543,7 @@ describe('TruthfulnessValidator', () => {
             endDate: firstExp.endDate,
             location: firstExp.location,
             bulletPoints: [
-              'Developed backend services using Java and RESTful APIs',
+              'Developed backend services using Java and server-side programming',
             ],
           },
         ],

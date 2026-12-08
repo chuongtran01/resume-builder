@@ -6,6 +6,7 @@ import {
   enhanceResume,
   modifyResume,
   reviewResume,
+  TruthfulnessError,
 } from '../../src/services/aiResumeEnhancementService';
 import type { Resume } from '../../src/types/resume.types';
 import type {
@@ -76,7 +77,7 @@ describe('AIResumeEnhancementService', () => {
       categories: [
         {
           name: 'Programming Languages',
-          items: ['JavaScript', 'TypeScript', 'Python'],
+          items: ['JavaScript', 'TypeScript', 'Python', 'React'],
         },
       ],
     },
@@ -316,6 +317,53 @@ describe('AIResumeEnhancementService', () => {
       expect(result.enhancedResume).toBeDefined();
       expect(result.improvements).toBeDefined();
       expect(mockAIProvider.modifyResume).toHaveBeenCalled();
+    });
+
+    describe('truthfulness guard', () => {
+      const fabricated = (): AIResponse => ({
+        ...sampleAIResponse,
+        enhancedResume: {
+          ...sampleResume,
+          experience: [
+            {
+              ...sampleResume.experience[0]!,
+              bulletPoints: ['Built Java services with microservices and Kafka', 'Led team of 4 engineers'],
+            },
+          ],
+        },
+      });
+
+      it('retries with violations as feedback and accepts a truthful second attempt', async () => {
+        mockAIProvider.modifyResume
+          .mockResolvedValueOnce(fabricated())
+          .mockResolvedValueOnce(sampleAIResponse);
+
+        const result = await modifyResume({
+          resume: sampleResume,
+          reviewResult: sampleReviewResult,
+          parsedJob: sampleParsedJob,
+          aiClient: mockAIProvider,
+        });
+
+        expect(result.enhancedResume).toBeDefined();
+        expect(mockAIProvider.modifyResume).toHaveBeenCalledTimes(2);
+        const retryRequest = mockAIProvider.modifyResume.mock.calls[1]![0];
+        expect(retryRequest.validationFeedback?.join(' ')).toMatch(/microservice/i);
+      });
+
+      it('throws TruthfulnessError when the retry is still fabricated', async () => {
+        mockAIProvider.modifyResume.mockResolvedValue(fabricated());
+
+        await expect(
+          modifyResume({
+            resume: sampleResume,
+            reviewResult: sampleReviewResult,
+            parsedJob: sampleParsedJob,
+            aiClient: mockAIProvider,
+          })
+        ).rejects.toBeInstanceOf(TruthfulnessError);
+        expect(mockAIProvider.modifyResume).toHaveBeenCalledTimes(2);
+      });
     });
 
     it('should throw error when modification fails', async () => {

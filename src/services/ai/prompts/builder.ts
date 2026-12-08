@@ -123,6 +123,18 @@ function buildReviewPromptMessagesBase(
   };
 }
 
+function renderValidationFeedback(feedback?: string[]): string {
+  if (!feedback || feedback.length === 0) {
+    return '';
+  }
+  return [
+    '',
+    '### PREVIOUS ATTEMPT REJECTED',
+    'Your previous output added content that is not supported by the original resume. Fix every item below by removing or rewording the unsupported content:',
+    ...feedback.map(item => `- ${item}`),
+  ].join('\n');
+}
+
 /**
  * Build modify prompt messages from templates (base implementation)
  */
@@ -142,6 +154,7 @@ function buildModifyPromptMessagesBase(
       resumeJson: JSON.stringify(context.resume, null, 2),
       jobInfoJson: JSON.stringify(context.jobInfo, null, 2),
       reviewResultJson: JSON.stringify(context.reviewResult, null, 2),
+      validationFeedbackSection: renderValidationFeedback(context.validationFeedback),
     })}\n`,
   };
 }

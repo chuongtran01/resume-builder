@@ -60,6 +60,8 @@ export interface AIRequest {
   promptTemplate?: string;
   /** Review result (for modify phase) */
   reviewResult?: ReviewResult;
+  /** Truthfulness violations from a previous attempt that must be fixed (retry only) */
+  validationFeedback?: string[];
 }
 
 /**

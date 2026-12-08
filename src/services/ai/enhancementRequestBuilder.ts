@@ -21,6 +21,7 @@ export interface BuildModifyRequestInput {
   resume: Resume;
   jobInfo: ParsedJobDescription;
   reviewResult: ReviewResult;
+  validationFeedback?: string[];
   options?: EnhancementOptions;
 }
 
@@ -35,12 +36,13 @@ export function buildReviewRequest(input: BuildReviewRequestInput): ReviewReques
 }
 
 export function buildModifyRequest(input: BuildModifyRequestInput): AIRequest {
-  const { resume, jobInfo, reviewResult, options } = input;
+  const { resume, jobInfo, reviewResult, validationFeedback, options } = input;
 
   return {
     resume,
     jobInfo,
     reviewResult,
+    validationFeedback,
     options: options as Record<string, unknown> | undefined,
   };
 }
